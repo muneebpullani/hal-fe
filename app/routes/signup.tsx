@@ -1,0 +1,361 @@
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate, Link } from 'react-router';
+import { useAuth } from '../contexts/AuthContext';
+import { Logo } from '../components/Logo';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Separator } from '../components/ui/separator';
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
+import { signInWithGoogle as firebaseSignInWithGoogle } from '../lib/firebase';
+
+export function meta() {
+  return [
+    { title: "Sign Up - HAL Assistant" },
+    { name: "description", content: "Create your HAL account" },
+  ];
+}
+
+export default function Signup() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [name, setName] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [signupError, setSignupError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const { signup, error: authError, clearError, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+  const confirmRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/dashboard');
+    }
+  }, [isAuthenticated, navigate]);
+
+  useEffect(() => {
+    clearError();
+    setSignupError(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setConfirmPasswordError(null);
+    setNameError(null);
+  }, [clearError]);
+
+  const validateEmailFormat = (val: string) => /[^\s@]+@[^\s@]+\.[^\s@]+/.test(val);
+
+  const focusFirstError = () => {
+    if (nameError && nameRef.current) return nameRef.current.focus();
+    if (emailError && emailRef.current) return emailRef.current.focus();
+    if (passwordError && passwordRef.current) return passwordRef.current.focus();
+    if (confirmPasswordError && confirmRef.current) return confirmRef.current.focus();
+  };
+
+  const mapBackendErrorToFields = (detail?: string, status?: number) => {
+    if (!detail) return false;
+    const lower = detail.toLowerCase();
+
+    if (status === 409 || lower.includes('already exists') || lower.includes('already registered')) {
+      setEmailError('Email address already exists');
+      return true;
+    }
+
+    if (lower.includes('invalid email')) {
+      setEmailError('Invalid email format');
+      return true;
+    }
+
+    if (lower.includes('password must be at least')) {
+      setPasswordError(detail);
+      return true;
+    }
+
+    setSignupError(detail);
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    setSignupError(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setConfirmPasswordError(null);
+    setNameError(null);
+
+    let hasError = false;
+
+    if (!name.trim()) {
+      setNameError('Full name is required');
+      hasError = true;
+    }
+
+    if (!email.trim()) {
+      setEmailError('Email is required');
+      hasError = true;
+    } else if (!validateEmailFormat(email)) {
+      setEmailError('Invalid email format');
+      hasError = true;
+    }
+
+    if (!password) {
+      setPasswordError('Password is required');
+      hasError = true;
+    } else if (password.length < 6) {
+      setPasswordError('Password must be at least 6 characters long');
+      hasError = true;
+    }
+
+    if (!confirmPassword) {
+      setConfirmPasswordError('Please confirm your password');
+      hasError = true;
+    } else if (password !== confirmPassword) {
+      setConfirmPasswordError('Passwords do not match');
+      hasError = true;
+    }
+
+    if (hasError) {
+      focusFirstError();
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const response = await signup({
+        auth_method: 'email',
+        email,
+        password,
+        display_name: name,
+        tenant_role: 'viewer'
+      });
+
+      if (response.requires_verification) {
+        setSignupError('Account created successfully! Please check your email for verification.');
+        setTimeout(() => navigate('/login'), 3000);
+      } else {
+        navigate('/login');
+      }
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail ?? authError ?? err?.message;
+      const status = err?.status || err?.response?.status;
+      const handled = mapBackendErrorToFields(detail, status);
+      if (!handled) {
+        setSignupError('Signup failed. Please try again.');
+      }
+      focusFirstError();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignUp = async () => {
+    try {
+      setIsSubmitting(true);
+      setSignupError(null);
+      setEmailError(null);
+      setPasswordError(null);
+      setConfirmPasswordError(null);
+      setNameError(null);
+
+      const firebaseUser = await firebaseSignInWithGoogle();
+      const idToken = await firebaseUser.getIdToken();
+
+      await signup({ 
+        auth_method: 'google', 
+        google_token: idToken,
+        tenant_role: 'viewer'
+      });
+    } catch (err) {
+      setSignupError('Google sign-up failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const showGlobalError = signupError || authError;
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-secondary py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-8">
+        <div>
+          <div className="flex justify-center">
+            <Logo size="lg" />
+          </div>
+          <h2 className="mt-6 text-center text-3xl font-bold text-gray-900">
+            Create your account
+          </h2>
+          <p className="mt-2 text-center text-sm text-gray-600">
+            Join HAL and start your intelligent workflow journey
+          </p>
+        </div>
+
+        {showGlobalError && (
+          <div className="rounded-lg bg-red-50 border border-red-200 p-3" role="alert" aria-live="assertive">
+            <div className="flex items-start gap-2">
+              <svg className="h-5 w-5 text-red-500 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.721-1.36 3.486 0l6.518 11.59c.75 1.335-.214 2.99-1.743 2.99H3.482c-1.53 0-2.494-1.655-1.744-2.99L8.257 3.1zM11 14a1 1 0 10-2 0 1 1 0 002 0zm-1-2a1 1 0 01-1-1V7a1 1 0 112 0v4a1 1 0 01-1 1z" clipRule="evenodd"/></svg>
+              <div>
+                <p className="text-sm font-medium text-red-800">{showGlobalError}</p>
+                {authError?.toLowerCase?.().includes('already exists') && (
+                  <p className="text-xs text-red-700 mt-1">Already have an account? <Link to="/login" className="underline">Sign in</Link>.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <form className="mt-4 space-y-6" onSubmit={handleSubmit} noValidate>
+          <div className="space-y-4">
+            <div className="space-y-2 group">
+              <Label htmlFor="name" className="text-sm font-medium text-gray-700 group-focus-within:text-primary transition-colors duration-200">
+                Full name
+              </Label>
+              <Input
+                id="name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                required
+                ref={nameRef}
+                aria-invalid={!!nameError}
+                aria-describedby={nameError ? 'name-error' : undefined}
+                value={name}
+                onChange={(e) => { setName(e.target.value); if (nameError) setNameError(null); }}
+                placeholder="Enter your full name"
+                className="w-full border-gray-200 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-gray-300"
+              />
+              {nameError && (
+                <p id="name-error" className="text-sm text-red-600 -mt-1">{nameError}</p>
+              )}
+            </div>
+            <div className="space-y-2 group">
+              <Label htmlFor="email" className="text-sm font-medium text-gray-700 group-focus-within:text-primary transition-colors duration-200">
+                Email address
+              </Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                ref={emailRef}
+                aria-invalid={!!emailError}
+                aria-describedby={emailError ? 'email-error' : undefined}
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError(null); }}
+                placeholder="Enter your email"
+                className="w-full border-gray-200 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-gray-300"
+              />
+              {emailError && (
+                <p id="email-error" className="text-sm text-red-600 -mt-1">{emailError}</p>
+              )}
+            </div>
+            <div className="space-y-2 group">
+              <Label htmlFor="password" className="text-sm font-medium text-gray-700 group-focus-within:text-primary transition-colors duration-200">
+                Password
+              </Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                ref={passwordRef}
+                aria-invalid={!!passwordError}
+                aria-describedby={passwordError ? 'password-error' : 'password-help'}
+                value={password}
+                onChange={(e) => { setPassword(e.target.value); if (passwordError) setPasswordError(null); }}
+                placeholder="Create a password"
+                className="w-full border-gray-200 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-gray-300"
+              />
+              {!passwordError && (
+                <p id="password-help" className="text-xs text-gray-500 -mt-1">At least 6 characters.</p>
+              )}
+              {passwordError && (
+                <p id="password-error" className="text-sm text-red-600 -mt-1">{passwordError}</p>
+              )}
+            </div>
+            <div className="space-y-2 group">
+              <Label htmlFor="confirmPassword" className="text-sm font-medium text-gray-700 group-focus-within:text-primary transition-colors duration-200">
+                Confirm password
+              </Label>
+              <Input
+                id="confirmPassword"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                required
+                ref={confirmRef}
+                aria-invalid={!!confirmPasswordError}
+                aria-describedby={confirmPasswordError ? 'confirmPassword-error' : undefined}
+                value={confirmPassword}
+                onChange={(e) => { setConfirmPassword(e.target.value); if (confirmPasswordError) setConfirmPasswordError(null); }}
+                placeholder="Confirm your password"
+                className="w-full border-gray-200 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-gray-300"
+              />
+              {confirmPasswordError && (
+                <p id="confirmPassword-error" className="text-sm text-red-600 -mt-1">{confirmPasswordError}</p>
+              )}
+            </div>
+          </div>
+
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+          >
+            {isSubmitting ? (
+              <div className="flex items-center">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Creating account...
+              </div>
+            ) : (
+              'Create account'
+            )}
+          </Button>
+        </form>
+
+        <div className="space-y-6">
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <Separator className="w-full" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-secondary px-3 text-gray-500 font-medium">
+                Or sign up with Google
+              </span>
+            </div>
+          </div>
+
+        <GoogleSignInButton onSignIn={handleGoogleSignUp} buttonText="Sign up with Google" />
+          
+          <div className="text-center">
+            <p className="text-xs text-gray-500">
+              Google will create your account instantly and securely
+            </p>
+          </div>
+        </div>
+
+        <div className="text-center">
+          <p className="text-sm text-gray-600">
+            Already have an account?{' '}
+            <Link
+              to="/login"
+              className="font-medium text-primary hover:text-primary/80 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:ring-offset-2 rounded cursor-pointer"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

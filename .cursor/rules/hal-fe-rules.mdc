@@ -1,0 +1,15 @@
+---
+description:
+globs:
+alwaysApply: false
+---
+
+- use react-query for caching.
+- always follow best organization principles for maintainability and scalability.
+- always use tailwind for css.
+- use shadcn for components and styling.
+- use radix for custom movements, animations etc.
+- leverage tailwindcss layers, components and other utils.
+- we have our custom theme in global.css. Use the variables in that file.
+- 
+
