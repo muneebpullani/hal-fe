@@ -1,6 +1,6 @@
 import type { User, LoginCredentials, AuthResponse, AuthState } from '../../types/auth';
 import { AuthError, AUTH_STORAGE_KEY } from '../../types/auth';
-import { config } from '../config/env';
+import { env } from '../config/env';
 import { AUTH_ENDPOINTS } from '../api/endpoints/auth';
 
 export function getStoredToken(): string | null {
@@ -19,7 +19,7 @@ export function removeStoredToken(): void {
 }
 
 export async function loginUser(credentials: LoginCredentials): Promise<AuthResponse> {
-  const response = await fetch(`${config.api.baseUrl}${AUTH_ENDPOINTS.LOGIN}`, {
+  const response = await fetch(`${env.apiBaseUrl}${AUTH_ENDPOINTS.LOGIN}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -47,7 +47,7 @@ export async function logoutUser(): Promise<void> {
 }
 
 export async function getCurrentUser(token: string): Promise<User> {
-  const response = await fetch(`${config.api.baseUrl}/me`, {
+  const response = await fetch(`${env.apiBaseUrl}/me`, {
     headers: {
       'Authorization': `Bearer ${token}`,
     },

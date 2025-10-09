@@ -1,0 +1,6 @@
+Name,Email,Age,Department,Salary,Start Date,Active
+John Doe,john.doe@example.com,30,Engineering,75000,2023-01-15,true
+Jane Smith,jane.smith@example.com,28,Marketing,65000,2023-02-20,true
+Bob Johnson,bob.johnson@example.com,35,Sales,70000,2023-01-10,false
+Alice Brown,alice.brown@example.com,32,Engineering,80000,2023-03-05,true
+Charlie Wilson,charlie.wilson@example.com,29,HR,60000,2023-02-15,true

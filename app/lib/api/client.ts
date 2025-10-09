@@ -3,13 +3,15 @@ import { getStoredToken } from '../auth/auth';
 import type { ApiResponse, ApiError } from '../../types/api';
 import { CHAT_SNAPSHOT_ENDPOINTS } from './endpoints/chats';
 import type { ChatSnapshotResponse } from '../../types/chat';
+import { withRetry, isRateLimitError, extractRateLimitInfo, rateLimitTracker } from './rate-limiting';
+import { showErrorToast, normalizeAPIError } from './error-handling';
 
 class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
     this.client = axios.create({
-      baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+      baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
       timeout: 10000,
       headers: {
         'Content-Type': 'application/json',
@@ -34,12 +36,21 @@ class ApiClient {
           config.headers['X-Tenant-ID'] = tenantId;
         }
 
+        // Preserve custom headers (If-Match, Idempotency-Key, etc.)
+        if (config.headers) {
+          // Ensure headers are properly set
+          Object.entries(config.headers).forEach(([key, value]) => {
+            if (value !== undefined && value !== null) {
+              config.headers![key] = value;
+            }
+          });
+        }
+
         // Add request logging in development
         if (import.meta.env.DEV) {
-          console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
-            data: config.data,
-            params: config.params,
-          });
+          console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`);
+          console.log('PAYLOAD:', JSON.stringify(config.data, null, 2));
+          console.log('PARAMS:', config.params);
         }
 
         return config;
@@ -65,6 +76,27 @@ class ApiClient {
       },
       (error: AxiosError) => {
         const { response } = error;
+
+        // Handle rate limiting
+        if (response?.status === 429) {
+          const rateLimitInfo = extractRateLimitInfo(response.headers as Record<string, string>)
+          if (rateLimitInfo) {
+            rateLimitTracker.update(error.config?.url || 'unknown', rateLimitInfo)
+          }
+          
+          const retryAfter = response.headers['retry-after']
+          const errorMessage = retryAfter 
+            ? `Rate limit exceeded. Please wait ${retryAfter} seconds.`
+            : 'Rate limit exceeded. Please slow down your requests.'
+          
+          const rateLimitError: any = new Error(errorMessage)
+          rateLimitError.status = 429
+          rateLimitError.error_code = 'RATE_LIMIT_EXCEEDED'
+          rateLimitError.retry_after = retryAfter
+          rateLimitError.response = response
+          
+          return Promise.reject(rateLimitError)
+        }
 
         // Handle authentication errors
         if (response?.status === 401) {
@@ -101,21 +133,31 @@ class ApiClient {
           return Promise.reject(new Error('Network error'));
         }
 
-        // Prefer backend-provided detail/message when available
+        // Enhanced error handling for structured API errors
         const backendData: any = response.data || {};
-        const detailMessage: string | undefined = backendData.detail || backendData.message;
-        const errorMessage = detailMessage || 'An error occurred';
+        const errorMessage = backendData.detail || backendData.message || 'An error occurred';
 
         console.error('❌ API Error:', {
           status: response.status,
           message: errorMessage,
+          error_code: backendData.error_code,
           data: response.data,
         });
 
-        // Re-throw with richer context so callers can branch on status/message
+        // Re-throw with richer context including structured error data
         const richError: any = new Error(errorMessage);
         richError.status = response.status;
-        richError.response = { data: backendData, status: response.status };
+        richError.response = { 
+          data: backendData, 
+          status: response.status,
+          headers: response.headers 
+        };
+        richError.error_code = backendData.error_code;
+        richError.field = backendData.field;
+        richError.retry_after = backendData.retry_after;
+        richError.current_version = backendData.current_version;
+        richError.expected_version = backendData.expected_version;
+        
         return Promise.reject(richError);
       }
     );
@@ -126,203 +168,47 @@ class ApiClient {
     return localStorage.getItem('current_tenant_id');
   }
 
-  // Generic request methods
-  async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
-    // In development, return mock data for certain endpoints
-    if (import.meta.env.DEV && this.shouldUseMockData(url)) {
-      return this.getMockData<T>(url);
-    }
-
-    const response = await this.client.get<ApiResponse<T>>(url, config);
-    return response.data;
-  }
-
-  async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
-    const response = await this.client.post<ApiResponse<T>>(url, data, config);
-    return response.data;
-  }
-
-  async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
-    const response = await this.client.put<ApiResponse<T>>(url, data, config);
-    return response.data;
-  }
-
-  async patch<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
-    const response = await this.client.patch<ApiResponse<T>>(url, data, config);
-    return response.data;
-  }
-
-  async delete<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
-    const response = await this.client.delete<ApiResponse<T>>(url, config);
-    return response.data;
-  }
-
-  private shouldUseMockData(url: string): boolean {
-    const mockEndpoints = [
-      '/api/tenants',
-      '/api/auth/me',
-      '/api/tenants/1',
-      '/api/tenants/1/chats',
-      '/api/tenants/1/platforms',
-      '/api/tenants/1/ai/agents',
-    ];
-    return mockEndpoints.some(endpoint => url.includes(endpoint));
-  }
-
-  private getMockData<T>(url: string): Promise<ApiResponse<T>> {
-    // Simulate network delay
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        if (url.includes('/api/tenants') && !url.includes('/')) {
-          // Mock tenants list
-          resolve({
-            data: [
-              {
-                id: '1',
-                name: 'Acme Corporation',
-                slug: 'acme-corp',
-                domain: 'acme.com',
-                settings: {
-                  timezone: 'UTC',
-                  language: 'en',
-                  notifications: {
-                    email: true,
-                    push: true,
-                    sms: false,
-                  },
-                  branding: {
-                    primaryColor: '#3B82F6',
-                    secondaryColor: '#1F2937',
-                    companyName: 'Acme Corporation',
-                  },
-                  features: {
-                    aiAgents: true,
-                    analytics: true,
-                    multiPlatform: true,
-                    customIntegrations: false,
-                  },
-                },
-                subscription: {
-                  plan: 'professional',
-                  status: 'active',
-                  currentPeriodStart: '2024-01-01T00:00:00Z',
-                  currentPeriodEnd: '2024-12-31T23:59:59Z',
-                  cancelAtPeriodEnd: false,
-                },
-                createdAt: '2024-01-01T00:00:00Z',
-                updatedAt: '2024-01-01T00:00:00Z',
-              },
-              {
-                id: '2',
-                name: 'Tech Startup',
-                slug: 'tech-startup',
-                domain: 'techstartup.com',
-                settings: {
-                  timezone: 'UTC',
-                  language: 'en',
-                  notifications: {
-                    email: true,
-                    push: false,
-                    sms: false,
-                  },
-                  branding: {
-                    primaryColor: '#10B981',
-                    secondaryColor: '#059669',
-                    companyName: 'Tech Startup',
-                  },
-                  features: {
-                    aiAgents: false,
-                    analytics: true,
-                    multiPlatform: true,
-                    customIntegrations: false,
-                  },
-                },
-                subscription: {
-                  plan: 'starter',
-                  status: 'active',
-                  currentPeriodStart: '2024-01-01T00:00:00Z',
-                  currentPeriodEnd: '2024-12-31T23:59:59Z',
-                  cancelAtPeriodEnd: false,
-                },
-                createdAt: '2024-01-01T00:00:00Z',
-                updatedAt: '2024-01-01T00:00:00Z',
-              },
-            ] as T,
-            success: true,
-          });
-        } else if (url.includes('/api/tenants/1')) {
-          // Mock single tenant
-          resolve({
-            data: {
-              id: '1',
-              name: 'Acme Corporation',
-              slug: 'acme-corp',
-              domain: 'acme.com',
-              settings: {
-                timezone: 'UTC',
-                language: 'en',
-                notifications: {
-                  email: true,
-                  push: true,
-                  sms: false,
-                },
-                branding: {
-                  primaryColor: '#3B82F6',
-                  secondaryColor: '#1F2937',
-                  companyName: 'Acme Corporation',
-                },
-                features: {
-                  aiAgents: true,
-                  analytics: true,
-                  multiPlatform: true,
-                  customIntegrations: false,
-                },
-              },
-              subscription: {
-                plan: 'professional',
-                status: 'active',
-                currentPeriodStart: '2024-01-01T00:00:00Z',
-                currentPeriodEnd: '2024-12-31T23:59:59Z',
-                cancelAtPeriodEnd: false,
-              },
-              createdAt: '2024-01-01T00:00:00Z',
-              updatedAt: '2024-01-01T00:00:00Z',
-            } as T,
-            success: true,
-          });
-        } else if (url.includes('/api/auth/me')) {
-          // Mock user data with roles
-          resolve({
-            data: {
-              id: '1',
-              email: 'admin@acme.com',
-              name: 'John Doe',
-              role: 'admin',
-              tenantId: '1',
-              tenantRole: 'admin',
-              isActive: true,
-              lastLoginAt: '2024-01-15T10:30:00Z',
-              createdAt: '2024-01-01T00:00:00Z',
-              updatedAt: '2024-01-15T10:30:00Z',
-            } as T,
-            success: true,
-          });
-        } else {
-          // Default mock response
-          resolve({
-            data: [] as T,
-            success: true,
-          });
-        }
-      }, 500); // 500ms delay to simulate network
+  // Generic request methods with retry support
+  async get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+    return withRetry(async () => {
+      const response = await this.client.get<T>(url, config);
+      return response.data;
     });
   }
+
+  async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+    return withRetry(async () => {
+      const response = await this.client.post<T>(url, data, config);
+      return response.data;
+    });
+  }
+
+  async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+    return withRetry(async () => {
+      const response = await this.client.put<T>(url, data, config);
+      return response.data;
+    });
+  }
+
+  async patch<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+    return withRetry(async () => {
+      const response = await this.client.patch<T>(url, data, config);
+      return response.data;
+    });
+  }
+
+  async delete<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+    return withRetry(async () => {
+      const response = await this.client.delete<T>(url, config);
+      return response.data;
+    });
+  }
+
 }
 
 export const apiClient = new ApiClient();
 
 export async function fetchChatSnapshots(params: Record<string, any>): Promise<ChatSnapshotResponse> {
   const query = new URLSearchParams(params).toString();
-  const response = await apiClient.get<ChatSnapshotResponse>(`${CHAT_SNAPSHOT_ENDPOINTS.LIST()}?${query}`);
-  return response.data;
+  return await apiClient.get<ChatSnapshotResponse>(`${CHAT_SNAPSHOT_ENDPOINTS.LIST()}?${query}`);
 } 

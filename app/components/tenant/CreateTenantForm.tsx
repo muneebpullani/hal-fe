@@ -15,7 +15,7 @@ const createTenantSchema = z.object({
   name: z
     .string()
     .min(2, 'Company name must be at least 2 characters')
-    .max(100, 'Company name must be less than 100 characters')
+    .max(25, 'Company name must be less than 25 characters')
     .regex(/^.+$/, 'Company name cannot be empty or just whitespace'),
   slug: z
     .string()

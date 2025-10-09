@@ -11,6 +11,7 @@ import { ChatBulkActionsBar } from './ChatBulkActionsBar';
 import { ChatListItem } from './ChatListItem';
 import { NewChatModal } from './NewChatModal';
 import { ChatListItemSnapshot } from './ChatListItemSnapshot';
+import { ChatEmptyState } from './ChatEmptyState';
 import type { Chat, ChatFilters, ChatStatus, ChatPlatform, ChatPriority, ChatSnapshot } from '../../types/chat';
 
 interface ChatListProps {
@@ -36,15 +37,15 @@ export function ChatList({ selectedChatId, onChatSelect, useSnapshots = false }:
   const [showNewChatModal, setShowNewChatModal] = useState(false);
 
   const { data: chatsResponse, isLoading, error } = useChats(
-    currentTenant?.id || '',
+    currentTenant?.tenant_id || '',
     { 
       ...filters, 
       search: searchTerm || undefined,
       searchType: searchType
     }
   );
-  const updateChatMutation = useUpdateChat(currentTenant?.id || '');
-  const assignChatMutation = useAssignChat(currentTenant?.id || '');
+  const updateChatMutation = useUpdateChat(currentTenant?.tenant_id || '');
+  const assignChatMutation = useAssignChat(currentTenant?.tenant_id || '');
 
   // Build params for useChatSnapshots, only including query/search_type if set
   const snapshotParams: Record<string, any> = { ...filters };
@@ -64,7 +65,22 @@ export function ChatList({ selectedChatId, onChatSelect, useSnapshots = false }:
     ? useInfiniteChatSnapshots(snapshotParams, limit)
     : { data: undefined, fetchNextPage: () => {}, hasNextPage: false, isFetchingNextPage: false, isLoading: false, error: undefined };
 
-  const snapshotChats = infiniteData ? infiniteData.pages.flatMap(page => page.data) : [];
+  const snapshotChats = infiniteData 
+    ? infiniteData.pages
+        .flatMap(page => {
+          console.log('🔍 ChatList: Processing page:', page);
+          return page?.data || [];
+        })
+        .filter(chat => {
+          if (!chat || !chat.chat_id) {
+            console.warn('🔍 ChatList: Filtering out invalid chat:', chat);
+            return false;
+          }
+          return true;
+        })
+    : [];
+  
+  console.log('🔍 ChatList: Final snapshotChats:', snapshotChats);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -245,10 +261,38 @@ export function ChatList({ selectedChatId, onChatSelect, useSnapshots = false }:
       );
     }
     if (snapshotsError) {
-      return <div>Error loading chat snapshots</div>;
+      return (
+        <div className="flex flex-col items-center justify-center h-64 p-8 text-center">
+          <div className="w-16 h-16 mb-4 rounded-full bg-red-100 flex items-center justify-center">
+            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">Error loading chat snapshots</h3>
+          <p className="text-gray-500 mb-4 max-w-sm">
+            There was a problem loading your chat snapshots. Please try refreshing the page.
+          </p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+          >
+            Refresh Page
+          </button>
+        </div>
+      );
     }
     if (!snapshotChats.length) {
-      return <div>No chats found</div>;
+      const hasFilters = Object.keys(filters).length > 0 || !!searchTerm;
+      return (
+        <ChatEmptyState 
+          type="snapshots" 
+          hasFilters={hasFilters}
+          onClearFilters={() => {
+            setFilters({});
+            setSearchTerm('');
+          }}
+        />
+      );
     }
     return (
       <div className="h-full flex flex-col">
@@ -319,7 +363,12 @@ export function ChatList({ selectedChatId, onChatSelect, useSnapshots = false }:
         {/* Chat List */}
         <div className="flex-1 overflow-y-auto">
           <ul>
-            {snapshotChats.map((chat: ChatSnapshot) => (
+            {snapshotChats.map((chat: ChatSnapshot) => {
+              if (!chat || !chat.chat_id) {
+                console.warn('🔍 ChatList: Skipping invalid chat in render:', chat);
+                return null;
+              }
+              return (
               <li key={chat.chat_id}>
                 <ChatListItemSnapshot
                   chat={chat}
@@ -348,7 +397,8 @@ export function ChatList({ selectedChatId, onChatSelect, useSnapshots = false }:
                   viewMode={viewMode}
                 />
               </li>
-            ))}
+              );
+            })}
           </ul>
           <div ref={sentinelRef} />
           {isFetchingNextPage && (
@@ -378,8 +428,22 @@ export function ChatList({ selectedChatId, onChatSelect, useSnapshots = false }:
 
   if (error) {
     return (
-      <div className="p-4 text-center text-red-600">
-        Failed to load chats. Please try again.
+      <div className="flex flex-col items-center justify-center h-64 p-8 text-center">
+        <div className="w-16 h-16 mb-4 rounded-full bg-red-100 flex items-center justify-center">
+          <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h3 className="text-lg font-medium text-gray-900 mb-2">Error loading chats</h3>
+        <p className="text-gray-500 mb-4 max-w-sm">
+          There was a problem loading your chats. Please try refreshing the page.
+        </p>
+        <button 
+          onClick={() => window.location.reload()} 
+          className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+        >
+          Refresh Page
+        </button>
       </div>
     );
   }
@@ -451,9 +515,14 @@ export function ChatList({ selectedChatId, onChatSelect, useSnapshots = false }:
       {/* Chat List */}
       <div className="flex-1 overflow-y-auto">
         {chats.length === 0 ? (
-          <div className="p-4 text-center text-gray-500">
-            No chats found
-          </div>
+          <ChatEmptyState 
+            type="regular" 
+            hasFilters={Object.keys(filters).length > 0 || !!searchTerm}
+            onClearFilters={() => {
+              setFilters({});
+              setSearchTerm('');
+            }}
+          />
         ) : (
           <div>
             {chats.map((chat) => (

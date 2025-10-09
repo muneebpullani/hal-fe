@@ -10,10 +10,11 @@ export interface Tenant {
   tier: 'free' | 'starter' | 'professional' | 'enterprise';
   status: 'active' | 'inactive' | 'suspended';
   enabled_platforms: string[];
-  created_at: string;
-  updated_at: string;
+  created_at: number;  // Unix timestamp (int)
+  updated_at: number;  // Unix timestamp (int)
   settings?: TenantSettings;
   subscription?: TenantSubscription;
+  role?: string; // User's role within this tenant
 }
 
 export interface TenantSettings {
@@ -57,16 +58,30 @@ export interface TenantMember {
 }
 
 export interface CreateTenantRequest {
-  name: string;
-  slug: string;
-  description?: string;
-  base_url?: string;
-  region?: string;
+  name: string;                    // Required: Human-readable tenant name
+  slug: string;                   // Required: URL-friendly identifier
+  base_url?: string;              // Optional: Base URL
+  tier?: 'basic' | 'professional' | 'enterprise'; // Optional: "basic", "professional", "enterprise"
+  country?: string;               // Optional: ISO 3166-1 alpha-2 country code (e.g., "US", "GB", "IN")
+  description?: string;           // Optional: Description
+  billing?: Record<string, any>;  // Optional: Billing configuration
+  limits?: Record<string, any>;   // Optional: Usage limits
 }
 
 export interface CreateTenantResponse {
-  tenant: Tenant;
-  membership: TenantMember;
+  tenant_id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  tier: 'basic' | 'professional' | 'enterprise';
+  status: 'active' | 'inactive' | 'suspended';
+  country?: string;
+  description?: string;
+  billing: Record<string, any>;
+  limits: Record<string, any>;
+  enabled_platforms: string[];
+  created_at: number;  // Unix timestamp (int)
+  updated_at: number;  // Unix timestamp (int)
 }
 
 export interface SlugAvailabilityResponse {
@@ -76,16 +91,38 @@ export interface SlugAvailabilityResponse {
 }
 
 export interface UserState {
-  status: 'has_tenants' | 'has_invitations' | 'needs_tenant' | 'needs_onboarding';
+  status: 'has_tenants' | 'needs_tenant' | 'has_invitations' | 'has_tenants_needs_onboarding' | 'user_not_found' | 'error';
+  user_id: string;
   active_tenant_count: number;
   pending_invitations: number;
-  onboarding_completed: boolean;
   onboarding_step: string | null;
-  current_tenant?: Tenant;
-  available_tenants: Tenant[];
-  invitations: TenantInvitation[];
-  user_id: string;
-  error?: string | null;
+  onboarding_completed: boolean;
+  current_tenant: {
+    id: string;
+    name: string;
+    role: string;
+    slug: string;
+  } | null;
+  available_tenants: {
+    id: string;
+    name: string;
+    role: string;
+    slug: string;
+  }[];
+  invitations: any[]; // Define proper type if needed
+  tenant_onboarding: {
+    tenant_id: string;
+    is_complete: boolean;
+    current_step: string | null;
+    completed_steps: string[];
+    required_steps: string[];
+    progress_score: number;
+    next_step: string | null;
+  } | null;
+  permissions?: string[]; // Backend permissions array (can include "*" for wildcard)
+  journey_info?: any; // Define proper type if needed
+  routing_recommendations?: any; // Define proper type if needed
+  error: string | null;
 }
 
 export interface TenantInvitation {

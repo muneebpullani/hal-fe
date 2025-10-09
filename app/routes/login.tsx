@@ -8,6 +8,7 @@ import { Label } from '../components/ui/label';
 import { Separator } from '../components/ui/separator';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { signInWithGoogle as firebaseSignInWithGoogle } from '../lib/firebase';
+import { Eye, EyeOff } from 'lucide-react';
 
 
 export function meta() {
@@ -20,6 +21,7 @@ export function meta() {
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { login, error, clearError, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -89,24 +91,38 @@ export default function Login() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="w-full border-border focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-input"
+                className="w-full"
               />
             </div>
             <div className="space-y-2 group">
               <Label htmlFor="password" className="text-sm font-medium text-foreground group-focus-within:text-primary transition-colors duration-200">
                 Password
               </Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="w-full border-border focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-input"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="w-full pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 transition-colors duration-200"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 

@@ -30,13 +30,22 @@ const createQueryClient = (): QueryClient => {
             return false;
           }
           
-          // Don't retry on 5xx errors after 3 attempts
-          if (apiError?.status >= 500 && failureCount >= 3) {
+          // Don't retry on specific backend errors that won't be fixed by retrying
+          if (apiError?.message?.includes("'int' object has no attribute") ||
+              apiError?.message?.includes("timestamp") ||
+              apiError?.message?.includes("data type") ||
+              apiError?.message?.includes("attribute error") ||
+              apiError?.message?.includes("Failed to list tenant data sources")) {
             return false;
           }
           
-          // Retry up to 3 times for other errors
-          return failureCount < 3;
+          // Don't retry on 5xx errors after 1 attempt (reduced from 3)
+          if (apiError?.status >= 500 && failureCount >= 1) {
+            return false;
+          }
+          
+          // Retry up to 1 time for other errors (reduced from 3)
+          return failureCount < 1;
         },
         refetchOnWindowFocus: false,
         refetchOnReconnect: true,

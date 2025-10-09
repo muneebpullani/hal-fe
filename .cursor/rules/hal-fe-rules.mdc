@@ -5,9 +5,12 @@ alwaysApply: false
 ---
 
 - use react-query for caching.
+- react-router v7 for routing, data loading, navigation, actions, pending UI, etc.
 - always follow best organization principles for maintainability and scalability.
-- always use tailwind for css.
+- always follow shadcn/ui theming guidelines and best practices: https://ui.shadcn.com/docs/theming
 - use shadcn for components and styling.
+- don't apply any custom styles to any components and elements unless specified.
+- follow reacts best practices.
 - use radix for custom movements, animations etc.
 - leverage tailwindcss layers, components and other utils.
 - we have our custom theme in global.css. Use the variables in that file.

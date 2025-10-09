@@ -27,7 +27,9 @@ export function useUserState(enabled: boolean = true) {
     queryKey: tenantKeys.userState(),
     queryFn: async (): Promise<UserState> => {
       try {
-        console.log('🔍 useUserState: Making API call to', AUTH_ENDPOINTS.USER_STATE);
+        if (import.meta.env.DEV) {
+          console.log('🔍 useUserState: Making API call to', AUTH_ENDPOINTS.USER_STATE);
+        }
         
         // Use axios directly for /me/state since it returns data directly, not wrapped in ApiResponse
         const axios = (await import('axios')).default;
@@ -40,9 +42,11 @@ export function useUserState(enabled: boolean = true) {
           },
         });
         
-        console.log('🔍 useUserState: Direct axios response received:', response);
-        console.log('🔍 useUserState: response.data:', response.data);
-        console.log('🔍 useUserState: typeof response.data:', typeof response.data);
+        if (import.meta.env.DEV) {
+          console.log('🔍 useUserState: Direct axios response received:', response);
+          console.log('🔍 useUserState: response.data:', response.data);
+          console.log('🔍 useUserState: typeof response.data:', typeof response.data);
+        }
         
         if (!response.data) {
           console.error('❌ useUserState: response.data is undefined or null');
@@ -51,7 +55,9 @@ export function useUserState(enabled: boolean = true) {
         
         // Check if the response has the expected UserState structure
         if (typeof response.data === 'object' && 'status' in response.data) {
-          console.log('✅ useUserState: Valid UserState received');
+          if (import.meta.env.DEV) {
+            console.log('✅ useUserState: Valid UserState received');
+          }
           return response.data as UserState;
         } else {
           console.error('❌ useUserState: Invalid UserState structure:', response.data);
@@ -70,20 +76,20 @@ export function useUserState(enabled: boolean = true) {
           throw error;
         }
         
-        // If the endpoint doesn't exist (404), return a default state
+        // Handle CORS and network errors - throw error instead of fallback
+        if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+          if (import.meta.env.DEV) {
+            console.warn('⚠️ Network error - check if backend is running and CORS is configured');
+          }
+          throw new Error('Unable to connect to server. Please check your connection and try again.');
+        }
+        
+        // Handle 404 - endpoint not found
         if (error.status === 404 || error.response?.status === 404) {
-          console.warn('⚠️ /me/state endpoint not found, using default state');
-          return {
-            status: 'has_tenants',
-            active_tenant_count: 0,
-            pending_invitations: 0,
-            onboarding_completed: false,
-            onboarding_step: null,
-            available_tenants: [],
-            invitations: [],
-            user_id: '',
-            error: null,
-          };
+          if (import.meta.env.DEV) {
+            console.warn('⚠️ /me/state endpoint not found - check backend implementation');
+          }
+          throw new Error('User state endpoint not found. Please contact support.');
         }
         throw error;
       }
@@ -91,14 +97,18 @@ export function useUserState(enabled: boolean = true) {
     enabled,
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: (failureCount, error: any) => {
-      // Don't retry on 404 or 401 errors
+      // Don't retry on 404, 401, or network errors
       if (error.status === 404 || error.response?.status === 404) {
         return false;
       }
       if (error.status === 401 || error.response?.status === 401) {
         return false;
       }
-      return failureCount < 1;
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        return false;
+      }
+      // Retry up to 2 times for other errors
+      return failureCount < 2;
     },
   });
 }
@@ -172,18 +182,26 @@ export function useCreateTenant() {
 
   return useMutation({
     mutationFn: async (data: CreateTenantRequest): Promise<CreateTenantResponse> => {
+      console.log('🔍 useCreateTenant mutationFn - request data:', data);
       const response = await apiClient.post<CreateTenantResponse>(
         TENANT_ENDPOINTS.CREATE(),
         data
       );
-      return response.data;
+      console.log('🔍 useCreateTenant mutationFn - response:', response);
+      return response;
     },
     onSuccess: (data) => {
+      console.log('🔍 useCreateTenant onSuccess - data:', data);
+      
       // Invalidate user state to refetch tenant data
       queryClient.invalidateQueries({ queryKey: tenantKeys.userState() });
       
-      // Add the new tenant to the cache
-      queryClient.setQueryData(tenantKeys.detail(data.tenant.tenant_id), data.tenant);
+      // Add the new tenant to the cache using tenant_id
+      if (data?.tenant_id) {
+        queryClient.setQueryData(tenantKeys.detail(data.tenant_id), data);
+      } else {
+        console.warn('⚠️ No tenant_id in response:', data);
+      }
     },
     onError: (error) => {
       console.error('Failed to create tenant:', error);

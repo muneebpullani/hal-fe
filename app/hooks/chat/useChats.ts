@@ -641,10 +641,58 @@ export function useInfiniteChatSnapshots(params: Record<string, any>, limit: num
   return useInfiniteQuery<ChatSnapshotResponse, Error>({
     queryKey: ['chatSnapshots', params],
     queryFn: async ({ pageParam = 0 }) => {
-      return fetchChatSnapshots({ ...params, skip: pageParam, limit });
+      try {
+        const result = await fetchChatSnapshots({ ...params, skip: pageParam, limit });
+        console.log('useInfiniteChatSnapshots: API response:', result);
+        
+        // Validate the response structure
+        if (!result || typeof result !== 'object') {
+          console.error('useInfiniteChatSnapshots: Invalid response structure:', result);
+          throw new Error('Invalid API response structure');
+        }
+        
+        // Ensure data is an array
+        if (!Array.isArray(result.data)) {
+          console.error('useInfiniteChatSnapshots: data is not an array:', result.data);
+          result.data = [];
+        }
+        
+        // Filter out invalid chat snapshots
+        result.data = result.data.filter(chat => {
+          if (!chat || typeof chat !== 'object' || !chat.chat_id) {
+            console.warn('useInfiniteChatSnapshots: Filtering out invalid chat:', chat);
+            return false;
+          }
+          return true;
+        });
+        
+        return result;
+      } catch (error) {
+        console.error('useInfiniteChatSnapshots: API error:', error);
+        throw error;
+      }
     },
     getNextPageParam: (lastPage, allPages) => {
-      const loaded = allPages.reduce((acc, page) => acc + page.data.length, 0);
+      // Check if lastPage has the expected structure
+      if (!lastPage || !lastPage.data || !Array.isArray(lastPage.data)) {
+        console.warn('useInfiniteChatSnapshots: Invalid page structure:', lastPage);
+        return undefined;
+      }
+      
+      // Check if lastPage has meta information
+      if (!lastPage.meta || typeof lastPage.meta.total_count !== 'number') {
+        console.warn('useInfiniteChatSnapshots: Invalid meta structure:', lastPage.meta);
+        return undefined;
+      }
+      
+      const loaded = allPages.reduce((acc, page) => {
+        // Safely check if page.data exists and is an array
+        if (page && page.data && Array.isArray(page.data)) {
+          return acc + page.data.length;
+        }
+        return acc;
+      }, 0);
+      
       return loaded < lastPage.meta.total_count ? loaded : undefined;
     },
     initialPageParam: 0,

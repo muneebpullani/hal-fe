@@ -16,7 +16,8 @@ export function Navigation() {
 
   return (
     <>
-      <nav className="bg-white shadow-sm border-b">
+      <nav className="shadow-sm border-b border-border" style={{ backgroundColor: '#F7F4F3', minHeight: '64px' }}>
+        {/* DEBUG: This should show beige background */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center space-x-4">
@@ -24,7 +25,7 @@ export function Navigation() {
               
               {isAuthenticated && (
                 <div className="flex items-center space-x-2">
-                  <span className="text-sm text-gray-500">|</span>
+                  <span className="text-sm text-muted-foreground">|</span>
                   <TenantSwitcher onCreateTenant={() => setShowCreateTenant(true)} />
                 </div>
               )}
@@ -33,12 +34,12 @@ export function Navigation() {
             <div className="flex items-center space-x-4">
               {isAuthenticated ? (
                 <>
-                  <span className="text-sm text-gray-700">
+                  <span className="text-sm text-foreground">
                     Welcome, {user?.name || user?.email}!
                   </span>
                   <a
                     href="/dashboard"
-                    className="text-blue-600 hover:text-blue-500 px-3 py-2 rounded-md text-sm font-medium"
+                    className="text-primary hover:text-primary/80 px-3 py-2 rounded-md text-sm font-medium"
                   >
                     Dashboard
                   </a>
@@ -46,13 +47,13 @@ export function Navigation() {
                     onClick={logout}
                     variant="outline"
                     size="sm"
-                    className="text-red-600 border-red-200 hover:bg-red-50"
+                    className="text-destructive border-destructive/20 hover:bg-destructive/10"
                   >
                     Logout
                   </Button>
                 </>
               ) : (
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-muted-foreground">
                   Please log in to continue
                 </span>
               )}

@@ -8,6 +8,7 @@ import { Label } from '../components/ui/label';
 import { Separator } from '../components/ui/separator';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { signInWithGoogle as firebaseSignInWithGoogle } from '../lib/firebase';
+import { Eye, EyeOff } from 'lucide-react';
 
 export function meta() {
   return [
@@ -22,12 +23,13 @@ export default function Signup() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
-  const { signup, error: authError, clearError, isAuthenticated } = useAuth();
+  const { signup, login, error: authError, clearError, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const nameRef = useRef<HTMLInputElement | null>(null);
@@ -138,11 +140,20 @@ export default function Signup() {
         tenant_role: 'viewer'
       });
 
-      if (response.requires_verification) {
-        setSignupError('Account created successfully! Please check your email for verification.');
-        setTimeout(() => navigate('/login'), 3000);
-      } else {
-        navigate('/login');
+      // Auto-login the user after successful signup
+      try {
+        await login({ email, password });
+        // If login succeeds, user will be automatically redirected to dashboard/onboarding
+        // by the AuthContext and UserStateRouter
+      } catch (loginError) {
+        // If auto-login fails, show appropriate message based on verification requirement
+        if (response.requires_verification) {
+          setSignupError('Account created successfully! Please check your email for verification, then sign in.');
+          setTimeout(() => navigate('/login'), 3000);
+        } else {
+          setSignupError('Account created successfully! Please sign in to continue.');
+          setTimeout(() => navigate('/login'), 2000);
+        }
       }
     } catch (err: any) {
       const detail = err?.response?.data?.detail ?? authError ?? err?.message;
@@ -199,11 +210,17 @@ export default function Signup() {
         </div>
 
         {showGlobalError && (
-          <div className="rounded-lg bg-red-50 border border-red-200 p-3" role="alert" aria-live="assertive">
+          <div className={`rounded-lg border p-3 ${signupError?.includes('successfully') ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`} role="alert" aria-live="assertive">
             <div className="flex items-start gap-2">
-              <svg className="h-5 w-5 text-red-500 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.721-1.36 3.486 0l6.518 11.59c.75 1.335-.214 2.99-1.743 2.99H3.482c-1.53 0-2.494-1.655-1.744-2.99L8.257 3.1zM11 14a1 1 0 10-2 0 1 1 0 002 0zm-1-2a1 1 0 01-1-1V7a1 1 0 112 0v4a1 1 0 01-1 1z" clipRule="evenodd"/></svg>
+              {signupError?.includes('successfully') ? (
+                <svg className="h-5 w-5 text-green-500 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/>
+                </svg>
+              ) : (
+                <svg className="h-5 w-5 text-red-500 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.721-1.36 3.486 0l6.518 11.59c.75 1.335-.214 2.99-1.743 2.99H3.482c-1.53 0-2.494-1.655-1.744-2.99L8.257 3.1zM11 14a1 1 0 10-2 0 1 1 0 002 0zm-1-2a1 1 0 01-1-1V7a1 1 0 112 0v4a1 1 0 01-1 1z" clipRule="evenodd"/></svg>
+              )}
               <div>
-                <p className="text-sm font-medium text-red-800">{showGlobalError}</p>
+                <p className={`text-sm font-medium ${signupError?.includes('successfully') ? 'text-green-800' : 'text-red-800'}`}>{showGlobalError}</p>
                 {authError?.toLowerCase?.().includes('already exists') && (
                   <p className="text-xs text-red-700 mt-1">Already have an account? <Link to="/login" className="underline">Sign in</Link>.</p>
                 )}
@@ -262,20 +279,34 @@ export default function Signup() {
               <Label htmlFor="password" className="text-sm font-medium text-gray-700 group-focus-within:text-primary transition-colors duration-200">
                 Password
               </Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                ref={passwordRef}
-                aria-invalid={!!passwordError}
-                aria-describedby={passwordError ? 'password-error' : 'password-help'}
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); if (passwordError) setPasswordError(null); }}
-                placeholder="Create a password"
-                className="w-full border-gray-200 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-gray-300"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  ref={passwordRef}
+                  aria-invalid={!!passwordError}
+                  aria-describedby={passwordError ? 'password-error' : 'password-help'}
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); if (passwordError) setPasswordError(null); }}
+                  placeholder="Create a password"
+                  className="w-full border-gray-200 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all duration-200 hover:border-gray-300 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 transition-colors duration-200"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
               {!passwordError && (
                 <p id="password-help" className="text-xs text-gray-500 -mt-1">At least 6 characters.</p>
               )}

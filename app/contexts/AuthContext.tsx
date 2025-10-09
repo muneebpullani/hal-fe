@@ -56,8 +56,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // Google authentication
         const apiResponse = await apiClient.post<{ user: UserProfile; access_token: string; token_type: string }>('/auth/login', credentials);
         response = {
-          user: apiResponse.data.user,
-          access_token: apiResponse.data.access_token
+          user: apiResponse.user,
+          access_token: apiResponse.access_token
         };
       } else {
         // Email/password authentication
@@ -88,7 +88,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
         isLoading: false,
       });
       
-      console.log('✅ Login successful, token stored and user authenticated');
       navigate('/dashboard');
     } catch (err) {
       const authError = err as AuthError;
@@ -111,7 +110,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       
       // If signup is successful and it's a Google signup, we need to get the user info
       // and set the authentication state directly since the user is already authenticated with Firebase
-      if (credentials.auth_method === 'google' && response.data.user_id) {
+      if (credentials.auth_method === 'google' && response.user_id) {
         try {
           // Get the current user info from the backend to set the auth state
           const userResponse = await apiClient.post<{ user: UserProfile; access_token: string; token_type: string }>('/auth/login', {
@@ -121,29 +120,28 @@ export function AuthProvider({ children }: AuthProviderProps) {
           
           // Convert UserProfile to User by mapping backend fields to frontend fields
           const user: User = {
-            id: userResponse.data.user._id,
-            email: userResponse.data.user.email,
-            name: userResponse.data.user.display_name,
-            role: userResponse.data.user.role,
-            tenantId: userResponse.data.user.tenantId,
-            tenantRole: userResponse.data.user.tenantRole,
-            isActive: userResponse.data.user.status === 'active',
-            lastLoginAt: userResponse.data.user.last_login_at,
-            createdAt: userResponse.data.user.created_at || new Date().toISOString(),
-            updatedAt: userResponse.data.user.updated_at || new Date().toISOString(),
+            id: userResponse.user._id,
+            email: userResponse.user.email,
+            name: userResponse.user.display_name,
+            role: userResponse.user.role,
+            tenantId: userResponse.user.tenantId,
+            tenantRole: userResponse.user.tenantRole,
+            isActive: userResponse.user.status === 'active',
+            lastLoginAt: userResponse.user.last_login_at,
+            createdAt: userResponse.user.created_at || new Date().toISOString(),
+            updatedAt: userResponse.user.updated_at || new Date().toISOString(),
           };
           
           // Store token in localStorage for persistence
-          setStoredToken(userResponse.data.access_token);
+          setStoredToken(userResponse.access_token);
           
           setState({
             user,
-            token: userResponse.data.access_token,
+            token: userResponse.access_token,
             isAuthenticated: true,
             isLoading: false,
           });
           
-          console.log('✅ Google signup successful, token stored and user authenticated');
           navigate('/dashboard');
         } catch (loginError) {
           console.error('Failed to authenticate after Google signup:', loginError);
@@ -153,7 +151,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
       
       setState(prev => ({ ...prev, isLoading: false }));
-      return response.data;
+      return response;
     } catch (err) {
       const authError = err as AuthError;
       // Handle new backend error format
@@ -168,12 +166,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const logout = async () => {
-    console.log('🚪 Logging out user...');
     try {
       await logoutUser();
-      console.log('✅ Logout successful');
     } catch (err) {
-      console.error('❌ Logout error:', err);
+      console.error('Logout error:', err);
     } finally {
       setState({
         user: null,
@@ -181,7 +177,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
         isAuthenticated: false,
         isLoading: false,
       });
-      console.log('🧹 Auth state cleared, redirecting to login');
       navigate('/login');
     }
   };
@@ -189,28 +184,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Initialize auth state on mount
   useEffect(() => {
     const initializeAuth = async () => {
-      console.log('🔄 Initializing authentication...');
       const token = getStoredToken();
 
       if (!token) {
-        console.log('❌ No stored token found, user not authenticated');
         setState(prev => ({ ...prev, isLoading: false }));
         return;
       }
 
-      console.log('🔑 Found stored token, fetching user details...');
       try {
         // Fetch user details from /me endpoint
         const response = await apiClient.get<User>(AUTH_ENDPOINTS.ME);
-        console.log('✅ User details fetched successfully:', response.data);
         setState({
-          user: response.data,
+          user: response,
           token,
           isAuthenticated: true,
           isLoading: false,
         });
       } catch (error) {
-        console.error('❌ Failed to fetch user details:', error);
+        console.error('Failed to fetch user details:', error);
         // If /me fails, still set authenticated but without user details
         setState({
           user: null,
@@ -224,17 +215,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     initializeAuth();
   }, []);
 
-  // Debug effect to track authentication state changes
-  useEffect(() => {
-    console.log('🔍 Auth state changed:', {
-      isAuthenticated: state.isAuthenticated,
-      isLoading: state.isLoading,
-      hasUser: !!state.user,
-      hasToken: !!state.token,
-      userEmail: state.user?.email
-    });
-  }, [state.isAuthenticated, state.isLoading, state.user, state.token]);
-
   const value: AuthContextType = {
     ...state,
     login,
@@ -242,7 +222,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     logout,
     error,
     clearError,
-
   };
 
   return (

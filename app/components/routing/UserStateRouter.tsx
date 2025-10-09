@@ -1,8 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useUserState } from '../../hooks/api/useTenants';
 import { useAuth } from '../../contexts/AuthContext';
 import { LoadingSpinner } from '../LoadingSpinner';
+import { ONBOARDING_STEP_CONFIGS } from '../../types/onboarding';
+
+// Helper function to map step keys to routes
+function getStepRoute(stepKey: string): string {
+  const stepConfig = ONBOARDING_STEP_CONFIGS.find(config => config.key === stepKey);
+  return stepConfig?.route || '/onboarding/company-setup';
+}
 
 interface UserStateRouterProps {
   children: React.ReactNode;
@@ -13,12 +20,7 @@ export function UserStateRouter({ children, allowedStates }: UserStateRouterProp
   const navigate = useNavigate();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { data: userState, isLoading, error } = useUserState(isAuthenticated && !authLoading);
-  
-  // Debug logging
-  console.log('🔍 UserStateRouter: isAuthenticated:', isAuthenticated);
-  console.log('🔍 UserStateRouter: userState:', userState);
-  console.log('🔍 UserStateRouter: isLoading:', isLoading);
-  console.log('🔍 UserStateRouter: error:', error);
+  const hasRedirected = useRef(false);
 
   useEffect(() => {
     if (userState && allowedStates) {
@@ -26,27 +28,32 @@ export function UserStateRouter({ children, allowedStates }: UserStateRouterProp
       
       // If current state is not in allowed states, redirect appropriately
       if (!allowedStates.includes(currentState)) {
-        console.log(`🔄 UserStateRouter: State '${currentState}' not allowed, redirecting...`);
-        
         switch (currentState) {
           case 'needs_tenant':
-            console.log('🔄 Redirecting to onboarding (needs_tenant)');
-            navigate('/onboarding', { replace: true });
+            navigate('/onboarding/company-setup', { replace: true });
             break;
           case 'has_invitations':
-            console.log('🔄 Redirecting to invitations (has_invitations)');
             navigate('/invitations', { replace: true });
             break;
-          case 'needs_onboarding':
-            console.log('🔄 Redirecting to onboarding (needs_onboarding)');
-            navigate('/onboarding', { replace: true });
+          case 'has_tenants_needs_onboarding':
+            // Route to the current step based on tenant onboarding data
+            if (userState.tenant_onboarding?.current_step) {
+              const stepRoute = getStepRoute(userState.tenant_onboarding.current_step);
+              navigate(stepRoute, { replace: true });
+            } else {
+              navigate('/onboarding/company-setup', { replace: true });
+            }
             break;
           case 'has_tenants':
-            console.log('🔄 Redirecting to dashboard (has_tenants)');
             navigate('/dashboard', { replace: true });
             break;
+          case 'user_not_found':
+            navigate('/error', { replace: true });
+            break;
+          case 'error':
+            navigate('/error', { replace: true });
+            break;
           default:
-            console.log('🔄 Redirecting to dashboard (default)');
             navigate('/dashboard', { replace: true });
         }
       }
@@ -61,33 +68,52 @@ export function UserStateRouter({ children, allowedStates }: UserStateRouterProp
     );
   }
 
-  // If user is not authenticated, redirect to login
-  if (!isAuthenticated && !authLoading) {
-    console.log('🔄 User not authenticated, redirecting to login');
+  // If user is not authenticated, redirect to login (only once)
+  if (!isAuthenticated && !authLoading && !hasRedirected.current) {
+    hasRedirected.current = true;
     navigate('/login', { replace: true });
     return null;
   }
 
   if (error) {
-    console.warn('⚠️ Error loading user state:', error);
+    if (import.meta.env.DEV) {
+      console.warn('⚠️ Error loading user state:', error);
+    }
+    
+    // Check if it's a network error
+    const isNetworkError = error.message?.includes('Network Error') || 
+                          error.message?.includes('Unable to connect to server');
+    
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto">
+        <div className="max-w-md w-full bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
+          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <span className="text-2xl">⚠️</span>
           </div>
-          <div className="space-y-2">
-            <h2 className="text-xl font-semibold text-gray-900">Error Loading User State</h2>
+          <div className="space-y-2 mb-6">
+            <h2 className="text-xl font-semibold text-gray-900">
+              {isNetworkError ? 'Connection Error' : 'Error Loading User State'}
+            </h2>
             <p className="text-gray-600">
-              We couldn't load your user information. Please try refreshing the page.
+              {isNetworkError 
+                ? 'Unable to connect to the server. Please check your connection and try again.'
+                : 'We couldn\'t load your user information. Please try refreshing the page.'
+              }
             </p>
           </div>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-          >
-            Refresh Page
-          </button>
+          <div className="space-y-3">
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full px-4 py-2 bg-gray-900 text-white rounded-md hover:bg-gray-800"
+            >
+              Refresh Page
+            </button>
+            {isNetworkError && (
+              <p className="text-sm text-gray-500">
+                Make sure the backend server is running on port 8000
+              </p>
+            )}
+          </div>
         </div>
       </div>
     );
