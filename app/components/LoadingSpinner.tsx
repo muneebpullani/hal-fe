@@ -1,16 +1,22 @@
+import { LoadingSpinner as AppLoadingSpinner } from '../lib/utils/spinner';
+
 interface LoadingSpinnerProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
 
 export function LoadingSpinner({ size = 'md', className = '' }: LoadingSpinnerProps) {
-  const sizeClasses = {
-    sm: 'h-4 w-4',
-    md: 'h-8 w-8',
-    lg: 'h-12 w-12',
+  // Map old size names to new size names
+  const sizeMap = {
+    sm: 'md' as const,
+    md: 'lg' as const,
+    lg: 'xl' as const,
   };
 
   return (
-    <div className={`animate-spin rounded-full border-b-2 border-blue-600 ${sizeClasses[size]} ${className}`}></div>
+    <AppLoadingSpinner 
+      size={sizeMap[size]} 
+      className={className}
+    />
   );
 } 

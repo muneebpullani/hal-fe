@@ -45,6 +45,13 @@ export function ChatMessages({ chat }: ChatMessagesProps) {
     }
   }, [chat]);
 
+  // Focus the input after message is sent
+  useEffect(() => {
+    if (!sendMessageMutation.isPending && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [sendMessageMutation.isPending]);
+
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !chat?.id) return;

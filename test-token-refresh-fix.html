@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Token Refresh Fix Test</title>
+</head>
+<body>
+    <h1>Token Refresh Fix Test</h1>
+    <div id="results"></div>
+    
+    <script>
+        // Simulate the fixed getRefreshToken function
+        function getRefreshToken() {
+            // Try cookies first (this is where the backend stores refresh tokens)
+            const cookieToken = document.cookie
+                .split('; ')
+                .find(row => row.startsWith('refresh_token='))
+                ?.split('=')[1];
+            
+            if (cookieToken) {
+                return cookieToken;
+            }
+
+            // Fallback to localStorage (for backward compatibility)
+            const localStorageToken = localStorage.getItem('refresh_token');
+            if (localStorageToken) {
+                return localStorageToken;
+            }
+
+            return null;
+        }
+
+        // Test function
+        function testTokenRefreshFix() {
+            const results = document.getElementById('results');
+            let output = '<h2>Test Results:</h2>';
+            
+            // Test 1: Check cookies
+            const cookies = document.cookie;
+            output += `<p><strong>Available cookies:</strong> ${cookies || 'None'}</p>`;
+            
+            // Test 2: Check localStorage
+            const localStorageToken = localStorage.getItem('refresh_token');
+            output += `<p><strong>localStorage refresh_token:</strong> ${localStorageToken || 'None'}</p>`;
+            
+            // Test 3: Test getRefreshToken function
+            const refreshToken = getRefreshToken();
+            output += `<p><strong>getRefreshToken() result:</strong> ${refreshToken ? refreshToken.substring(0, 20) + '...' : 'None'}</p>`;
+            
+            // Test 4: Check if token is from cookies or localStorage
+            if (refreshToken) {
+                const cookieToken = document.cookie
+                    .split('; ')
+                    .find(row => row.startsWith('refresh_token='))
+                    ?.split('=')[1];
+                
+                if (cookieToken && cookieToken === refreshToken) {
+                    output += `<p><strong>✅ Refresh token found in cookies (HTTP-only)</strong></p>`;
+                } else if (localStorageToken && localStorageToken === refreshToken) {
+                    output += `<p><strong>✅ Refresh token found in localStorage</strong></p>`;
+                } else {
+                    output += `<p><strong>⚠️ Refresh token source unclear</strong></p>`;
+                }
+            }
+            
+            // Test 5: Check current access token
+            const accessToken = localStorage.getItem('auth_token');
+            if (accessToken) {
+                output += `<p><strong>Current access token:</strong> ${accessToken.substring(0, 20)}...</p>`;
+                
+                // Try to decode the token
+                try {
+                    const payload = JSON.parse(atob(accessToken.split('.')[1]));
+                    output += `<p><strong>Token permissions:</strong> ${JSON.stringify(payload.permissions)}</p>`;
+                    output += `<p><strong>Token tenant_id:</strong> ${payload.tenant_id}</p>`;
+                    output += `<p><strong>Token role:</strong> ${payload.role}</p>`;
+                } catch (e) {
+                    output += `<p><strong>⚠️ Could not decode access token</strong></p>`;
+                }
+            } else {
+                output += `<p><strong>No access token found</strong></p>`;
+            }
+            
+            results.innerHTML = output;
+        }
+
+        // Run test when page loads
+        window.onload = testTokenRefreshFix;
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+

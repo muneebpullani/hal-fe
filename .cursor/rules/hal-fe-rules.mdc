@@ -3,7 +3,7 @@ description:
 globs:
 alwaysApply: false
 ---
-
+- we are using tailwindcss v4.
 - use react-query for caching.
 - react-router v7 for routing, data loading, navigation, actions, pending UI, etc.
 - always follow best organization principles for maintainability and scalability.

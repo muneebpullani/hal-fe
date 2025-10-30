@@ -6,9 +6,13 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { useCreateTenant, useSlugAvailability } from '../../hooks/api/useTenants';
+import { ButtonSpinner } from '../../lib/utils/spinner';
+import { useCreateTenant, useSlugAvailability, useRefreshTenantToken } from '../../hooks/api/useTenants';
 import type { CreateTenantRequest } from '../../types/tenant';
 import { CheckCircle, XCircle } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { tenantKeys } from '../../hooks/api/useTenants';
+import { useTenantTokenRefresh } from '../../lib/auth/token-refresh';
 
 // Validation schema
 const createTenantSchema = z.object({
@@ -93,6 +97,7 @@ export function CreateTenantForm({ onSuccess, onCancel }: CreateTenantFormProps)
   const debouncedSlug = useDebounce(watchedSlug, 500);
 
   const createTenantMutation = useCreateTenant();
+  const { refreshTokenAfterTenantCreation } = useTenantTokenRefresh();
   const { 
     data: slugAvailability, 
     isLoading: isCheckingSlug,
@@ -111,10 +116,20 @@ export function CreateTenantForm({ onSuccess, onCancel }: CreateTenantFormProps)
 
   const onSubmit = async (data: CreateTenantFormData) => {
     try {
+      console.log('🔄 Creating tenant with data:', data);
+      
+      // 1. Create tenant with user token
       const result = await createTenantMutation.mutateAsync(data);
-      onSuccess?.(result.tenant.tenant_id);
+      console.log('✅ Tenant created successfully:', result);
+      
+      // 2. Refresh token to include tenant context
+      await refreshTokenAfterTenantCreation();
+      
+      // 3. Call success callback
+      onSuccess?.(result.tenant_id);
+      
     } catch (error) {
-      console.error('Failed to create tenant:', error);
+      console.error('❌ Failed to create tenant:', error);
     }
   };
 
@@ -267,7 +282,7 @@ export function CreateTenantForm({ onSuccess, onCancel }: CreateTenantFormProps)
         >
           {isSubmitting || createTenantMutation.isPending ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              <ButtonSpinner />
               Creating Company...
             </>
           ) : (

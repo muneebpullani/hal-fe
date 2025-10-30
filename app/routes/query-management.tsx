@@ -1,6 +1,9 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Plus, Search, Filter } from 'lucide-react';
+import { createMetaByKey } from '../lib/utils/page-titles';
+
+export const meta = createMetaByKey('QUERY_MANAGEMENT');
 
 export default function QueryManagement() {
   return (

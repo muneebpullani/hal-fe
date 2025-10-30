@@ -6,16 +6,16 @@ import { getRoleDisplayName, ROLE_PERMISSIONS } from '../../types/roles';
 import { Logo } from '../Logo';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
-import { ChevronRight, Search, Bot } from 'lucide-react';
+import { ChevronRight, Bot } from 'lucide-react';
 import { RoleBadge } from './RoleBadge';
 import { ProfileMenu } from './ProfileMenu';
 import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarInput,
   SidebarRail,
   SidebarSeparator,
   SidebarGroup,
@@ -36,7 +36,7 @@ import {
 } from '../ui/collapsible';
 
 export function RoleBasedNavigation() {
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, user, logout, isLoading } = useAuth();
   const { currentTenant, availableTenants, switchTenant, isLoading: tenantLoading } = useTenant();
   const { data: userState } = useUserState();
   const { state: sidebarState } = useSidebar();
@@ -44,7 +44,6 @@ export function RoleBasedNavigation() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dataDropdownOpen, setDataDropdownOpen] = useState(false);
-  const [channelsDropdownOpen, setChannelsDropdownOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on outside click
@@ -68,12 +67,10 @@ export function RoleBasedNavigation() {
     if (!user) return null;
     // First check if we have a current tenant with a role
     if (currentTenant && 'role' in currentTenant && currentTenant.role) {
-      console.log('🔍 RoleBasedNavigation: Using currentTenant.role:', currentTenant.role);
       return currentTenant.role as any; // Cast to UserRole since backend returns string
     }
     // Fallback to user's tenant role or global role
     const fallbackRole = user.tenantRole || user.role;
-    console.log('🔍 RoleBasedNavigation: Using fallback role:', fallbackRole, 'user.tenantRole:', user.tenantRole, 'user.role:', user.role);
     return fallbackRole;
   };
   const effectiveRole = getEffectiveRole();
@@ -87,60 +84,38 @@ export function RoleBasedNavigation() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <div className="flex items-center space-x-3 p-2">
+        <div className="flex items-center justify-between p-2">
           <Logo size="md" />
           {isAuthenticated && currentTenant && sidebarState !== 'collapsed' && (
-                <select
-                  value={currentTenant.tenant_id}
-                  onChange={(e) => handleTenantSwitch(e.target.value)}
-              className="text-xs border rounded px-2 py-1 bg-background text-foreground border-border"
-                >
-                  {availableTenants.map((tenant) => (
-                    <option key={tenant.tenant_id} value={tenant.tenant_id}>
-                      {tenant.slug}
-                    </option>
-                  ))}
-                </select>
-            )}
-          </div>
-          
-        <div className="px-2">
-          {sidebarState === 'collapsed' ? (
-            <div className="flex items-center justify-center h-9 w-full">
-              <Search className="w-4 h-4" />
-            </div>
-          ) : (
-            <SidebarInput placeholder="Search agents, tools, data" />
+            <Badge variant="outline" className="text-xs">
+              {currentTenant.slug}
+            </Badge>
           )}
         </div>
+          
       </SidebarHeader>
 
       <SidebarSeparator />
 
       <SidebarContent className="px-2">
         <SidebarMenu>
-            {isAuthenticated ? (
+            {isLoading ? (
+              <div
+                className="text-sm p-4"
+                style={{ color: 'var(--sidebar-foreground)', opacity: 0.6 }}
+              >
+                Loading...
+              </div>
+            ) : isAuthenticated && user ? (
               <>
-              {/* Overview */}
+              {/* Dashboard */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <NavLink to="/dashboard">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z" />
                     </svg>
-                    <span>Overview</span>
-                  </NavLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              {/* Query Management */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <NavLink to="/query-management">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                    </svg>
-                    <span>Query Management</span>
+                    <span>Dashboard</span>
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -157,6 +132,19 @@ export function RoleBasedNavigation() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
+              {/* Analytics */}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <NavLink to="/analytics">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    <span>Analytics</span>
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+
               {/* AI Group */}
               <SidebarGroup className="px-0">
                 <SidebarGroupLabel className="px-2">#AI</SidebarGroupLabel>
@@ -172,17 +160,6 @@ export function RoleBasedNavigation() {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
 
-                    {/* Tools */}
-                    <SidebarMenuItem>
-                      <SidebarMenuButton asChild>
-                        <NavLink to="/tools">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                          </svg>
-                          <span>Tools</span>
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
 
                     {/* Data Section with Dropdown */}
                     <SidebarMenuItem>
@@ -240,6 +217,30 @@ export function RoleBasedNavigation() {
                       </Collapsible>
                     </SidebarMenuItem>
 
+                    {/* Playground */}
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <NavLink to="/chat-playground">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          <span>Playground</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+
+                    {/* Model Providers */}
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <NavLink to="/tenant-providers">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                          </svg>
+                          <span>Model Providers</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+
                     {/* Connections */}
                     <SidebarMenuItem>
                       <SidebarMenuButton asChild>
@@ -248,64 +249,25 @@ export function RoleBasedNavigation() {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                           </svg>
                           <span>Connections</span>
-                  </NavLink>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+
+                    {/* Tools Registry */}
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <NavLink to="/tools">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                          </svg>
+                          <span>Tools Registry</span>
+                        </NavLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   </SidebarMenu>
                 </SidebarGroupContent>
               </SidebarGroup>
 
-              {/* Channels Section with Dropdown */}
-              <SidebarMenuItem>
-                <Collapsible
-                  defaultOpen={channelsDropdownOpen}
-                  className="group/collapsible"
-                >
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton tooltip="Channels">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                      </svg>
-                      <span>Channels</span>
-                      <ChevronRight className="w-4 h-4 ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild>
-                          <NavLink to="/channels/whatsapp">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                            </svg>
-                            <span>WhatsApp</span>
-                          </NavLink>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild>
-                          <NavLink to="/channels/instagram">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                            </svg>
-                            <span>Instagram</span>
-                          </NavLink>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild>
-                          <NavLink to="/channels/web-chat">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                            </svg>
-                            <span>Web Chat</span>
-                          </NavLink>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </Collapsible>
-              </SidebarMenuItem>
 
               {/* Team */}
               <SidebarMenuItem>

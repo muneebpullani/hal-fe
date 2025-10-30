@@ -1,9 +1,27 @@
+/**
+ * Authentication API Endpoints
+ * 
+ * This file defines all authentication-related API endpoints for the frontend.
+ * All dashboard authentication endpoints are prefixed with /auth/dashboard/
+ * for better organization and consistency.
+ * 
+ * Updated endpoints:
+ * - LOGIN: Now uses /auth/dashboard/login (was /auth/login)
+ * - ME: Now uses /auth/dashboard/me (was /auth/me)
+ * - REFRESH: Now uses /auth/dashboard/refresh (was /auth/refresh)
+ * - REFRESH_TENANT_TOKEN: Now uses /auth/dashboard/refresh-tenant-token
+ * 
+ * Legacy endpoints (to be updated):
+ * - LOGOUT, REGISTER, SIGNUP, etc. still use old patterns
+ */
+
 export const AUTH_ENDPOINTS = {
-  LOGIN: '/auth/login',
-  LOGOUT: '/auth/logout',
-  ME: '/auth/me',
+  LOGIN: '/auth/dashboard/login',
+  LOGOUT: '/auth/dashboard/logout',
+  ME: '/auth/dashboard/me',
   USER_STATE: '/me/state',
-  REFRESH: '/auth/refresh',
+  REFRESH: '/auth/dashboard/refresh',
+  REFRESH_TENANT_TOKEN: '/auth/dashboard/refresh-tenant-token',
   REGISTER: '/auth/register',
   SIGNUP: '/auth/signup',
   FORGOT_PASSWORD: '/auth/forgot-password',

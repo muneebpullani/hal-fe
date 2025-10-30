@@ -1,36 +1,25 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router';
+import { Link } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { Logo } from '../components/Logo';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Separator } from '../components/ui/separator';
+import { Spinner } from '../components/ui/spinner';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { signInWithGoogle as firebaseSignInWithGoogle } from '../lib/firebase';
 import { Eye, EyeOff } from 'lucide-react';
+import { createMetaByKey } from '../lib/utils/page-titles';
 
-
-export function meta() {
-  return [
-    { title: "Login - React Router App" },
-    { name: "description", content: "Login to your account" },
-  ];
-}
+export const meta = createMetaByKey('LOGIN');
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { login, error, clearError, isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/dashboard');
-    }
-  }, [isAuthenticated, navigate]);
+  const { login, error, clearError } = useAuth();
 
   useEffect(() => {
     clearError();
@@ -145,7 +134,7 @@ export default function Login() {
           >
             {isSubmitting ? (
               <div className="flex items-center">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-foreground mr-2"></div>
+                <Spinner className="size-4 mr-2" />
                 Signing in...
               </div>
             ) : (

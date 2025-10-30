@@ -6,16 +6,13 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Separator } from '../components/ui/separator';
+import { Spinner } from '../components/ui/spinner';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { signInWithGoogle as firebaseSignInWithGoogle } from '../lib/firebase';
 import { Eye, EyeOff } from 'lucide-react';
+import { createMetaByKey } from '../lib/utils/page-titles';
 
-export function meta() {
-  return [
-    { title: "Sign Up - HAL Assistant" },
-    { name: "description", content: "Create your HAL account" },
-  ];
-}
+export const meta = createMetaByKey('SIGNUP');
 
 export default function Signup() {
   const [email, setEmail] = useState('');
@@ -62,24 +59,35 @@ export default function Signup() {
   };
 
   const mapBackendErrorToFields = (detail?: string, status?: number) => {
-    if (!detail) return false;
+    console.log('🔍 mapBackendErrorToFields called with:', { detail, status });
+    
+    if (!detail) {
+      console.log('🔍 No detail provided, returning false');
+      return false;
+    }
+    
     const lower = detail.toLowerCase();
+    console.log('🔍 Processing error:', { detail, lower, status });
 
     if (status === 409 || lower.includes('already exists') || lower.includes('already registered')) {
+      console.log('🔍 Setting email error: Email address already exists');
       setEmailError('Email address already exists');
       return true;
     }
 
     if (lower.includes('invalid email')) {
+      console.log('🔍 Setting email error: Invalid email format');
       setEmailError('Invalid email format');
       return true;
     }
 
     if (lower.includes('password must be at least')) {
+      console.log('🔍 Setting password error:', detail);
       setPasswordError(detail);
       return true;
     }
 
+    console.log('🔍 Setting global signup error:', detail);
     setSignupError(detail);
     return true;
   };
@@ -147,7 +155,9 @@ export default function Signup() {
         // by the AuthContext and UserStateRouter
       } catch (loginError) {
         // If auto-login fails, show appropriate message based on verification requirement
-        if (response.requires_verification) {
+        // 'requires_verification' may not be present depending on the response structure,
+        // so guard for its existence safely
+        if ('requires_verification' in response && (response as any).requires_verification) {
           setSignupError('Account created successfully! Please check your email for verification, then sign in.');
           setTimeout(() => navigate('/login'), 3000);
         } else {
@@ -156,8 +166,19 @@ export default function Signup() {
         }
       }
     } catch (err: any) {
+      console.log('🚨 Signup error caught:', {
+        error: err,
+        response: err?.response,
+        data: err?.response?.data,
+        status: err?.status || err?.response?.status,
+        authError: authError
+      });
+      
       const detail = err?.response?.data?.detail ?? authError ?? err?.message;
       const status = err?.status || err?.response?.status;
+      
+      console.log('🚨 Error details:', { detail, status });
+      
       const handled = mapBackendErrorToFields(detail, status);
       if (!handled) {
         setSignupError('Signup failed. Please try again.');
@@ -193,6 +214,17 @@ export default function Signup() {
   };
 
   const showGlobalError = signupError || authError;
+  
+  // Debug logging for error states
+  console.log('🔍 Error states:', {
+    signupError,
+    authError,
+    showGlobalError,
+    emailError,
+    passwordError,
+    nameError,
+    confirmPasswordError
+  });
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-secondary py-12 px-4 sm:px-6 lg:px-8">
@@ -345,7 +377,7 @@ export default function Signup() {
           >
             {isSubmitting ? (
               <div className="flex items-center">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                <Spinner className="size-4 mr-2" />
                 Creating account...
               </div>
             ) : (

@@ -10,6 +10,7 @@ export * from './tables';
 export * from './properties';
 export * from './import';
 export * from './export';
+export * from './playground';
 
 // Legacy exports for backward compatibility
 export { AUTH_ENDPOINTS } from './auth';

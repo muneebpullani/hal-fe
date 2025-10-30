@@ -8,6 +8,7 @@ export interface User {
   tenantId?: string;
   tenantRole?: UserRole; // Role within the current tenant
   isActive: boolean;
+  is_onboarding_finished?: boolean; // Whether user has completed onboarding
   lastLoginAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -26,6 +27,7 @@ export interface UserProfile {
   photo_url?: string; // Backend includes photo_url
   auth_provider?: string; // Backend includes auth_provider
   status?: string; // Backend uses status instead of isActive
+  is_onboarding_finished?: boolean; // Whether user has completed onboarding
   last_login_at?: string; // Backend uses last_login_at
   created_at?: string; // Backend uses created_at
   updated_at?: string; // Backend uses updated_at

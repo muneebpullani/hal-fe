@@ -28,23 +28,25 @@ export function UserStateRouter({ children, allowedStates }: UserStateRouterProp
       
       // If current state is not in allowed states, redirect appropriately
       if (!allowedStates.includes(currentState)) {
+        console.log('🔄 UserStateRouter: Current state', currentState, 'not in allowed states', allowedStates);
         switch (currentState) {
           case 'needs_tenant':
+            // MANDATORY: User must create a tenant
+            console.log('🔄 UserStateRouter: User needs tenant, redirecting to company setup');
             navigate('/onboarding/company-setup', { replace: true });
             break;
           case 'has_invitations':
             navigate('/invitations', { replace: true });
             break;
           case 'has_tenants_needs_onboarding':
-            // Route to the current step based on tenant onboarding data
-            if (userState.tenant_onboarding?.current_step) {
-              const stepRoute = getStepRoute(userState.tenant_onboarding.current_step);
-              navigate(stepRoute, { replace: true });
-            } else {
-              navigate('/onboarding/company-setup', { replace: true });
-            }
+            // User has tenant but needs to complete onboarding
+            // PAUSE ONBOARDING: Route directly to dashboard instead of continuing onboarding
+            console.log('🔄 UserStateRouter: User has tenant but onboarding paused, redirecting to dashboard');
+            navigate('/dashboard', { replace: true });
             break;
           case 'has_tenants':
+            // User has tenant and onboarding is complete
+            console.log('🔄 UserStateRouter: User has tenant and onboarding complete, redirecting to dashboard');
             navigate('/dashboard', { replace: true });
             break;
           case 'user_not_found':
@@ -54,11 +56,21 @@ export function UserStateRouter({ children, allowedStates }: UserStateRouterProp
             navigate('/error', { replace: true });
             break;
           default:
-            navigate('/dashboard', { replace: true });
+            // Default case - ensure tenant exists
+            console.log('🔄 UserStateRouter: Unknown state, defaulting to company setup to ensure tenant exists');
+            navigate('/onboarding/company-setup', { replace: true });
         }
       }
     }
   }, [userState, allowedStates, navigate]);
+
+  // Handle unauthenticated user redirect
+  useEffect(() => {
+    if (!isAuthenticated && !authLoading && !hasRedirected.current) {
+      hasRedirected.current = true;
+      navigate('/login', { replace: true });
+    }
+  }, [isAuthenticated, authLoading, navigate]);
 
   if (authLoading || isLoading) {
     return (
@@ -68,11 +80,13 @@ export function UserStateRouter({ children, allowedStates }: UserStateRouterProp
     );
   }
 
-  // If user is not authenticated, redirect to login (only once)
-  if (!isAuthenticated && !authLoading && !hasRedirected.current) {
-    hasRedirected.current = true;
-    navigate('/login', { replace: true });
-    return null;
+  // If user is not authenticated, show loading while redirect happens in useEffect
+  if (!isAuthenticated && !authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
   }
 
   if (error) {

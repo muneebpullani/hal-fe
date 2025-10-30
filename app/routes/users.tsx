@@ -1,4 +1,7 @@
 import { ProtectedRoute } from '../components/ProtectedRoute';
+import { createMetaByKey } from '../lib/utils/page-titles';
+
+export const meta = createMetaByKey('USERS');
 
 export default function Users() {
   return (

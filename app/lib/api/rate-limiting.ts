@@ -20,9 +20,9 @@ export interface RetryConfig {
 }
 
 export const DEFAULT_RETRY_CONFIG: RetryConfig = {
-  maxRetries: 2, // Reduced from 3 to prevent infinite retries
+  maxRetries: 3, // Increased from 2 to 3 for better resilience
   baseDelay: 1000, // 1 second
-  maxDelay: 10000, // Reduced from 30 seconds to 10 seconds
+  maxDelay: 30000, // Increased from 10 seconds to 30 seconds
   backoffMultiplier: 2,
   jitter: true
 }

@@ -8,7 +8,6 @@ import { CompanySetupStep } from './steps/CompanySetupStep';
 import { CreateAgentStep } from './steps/CreateAgentStep';
 import { ConnectChannelStep } from './steps/ConnectChannelStep';
 import { TestMessageStep } from './steps/TestMessageStep';
-import { InviteMembersStep } from './steps/InviteMembersStep';
 import { LoadingSpinner } from '../LoadingSpinner';
 import { ONBOARDING_STEP_CONFIGS, ONBOARDING_STEPS } from '../../types/onboarding';
 import { Alert, AlertDescription } from '../ui/alert';
@@ -240,30 +239,20 @@ export function OnboardingFlowContainer({ children }: OnboardingFlowContainerPro
   const currentStepConfig = getCurrentStepConfig();
   const progress = calculateProgress();
 
-  // Render steps before path selection without journey map
-  if (currentStep === ONBOARDING_STEPS.COMPANY_PROFILE || currentStep === ONBOARDING_STEPS.SELECT_PATH) {
-    const isPathSelection = currentStep === ONBOARDING_STEPS.SELECT_PATH;
-    
+  // Render company setup step without journey map
+  if (currentStep === ONBOARDING_STEPS.COMPANY_PROFILE) {
     return (
       <div className="min-h-screen bg-background">
         <div className="max-w-7xl mx-auto px-6 py-12">
-          {isPathSelection ? (
-            <PathSelectionStep
-              availablePaths={availablePaths}
-              selectedPathId={chosenPath}
-              onPathSelect={handlePathSelect}
-              onNext={() => handleStepComplete({})}
-            />
-          ) : (
-            <CompanySetupStep
-              onSuccess={(tenantId) => {
-                console.log('✅ Tenant created successfully:', tenantId);
-                // The user state will be updated automatically via React Query
-                // Navigate to next step
-                navigate('/onboarding/path-selection');
-              }}
-            />
-          )}
+          <CompanySetupStep
+            onSuccess={async (tenantId) => {
+              console.log('✅ Tenant created successfully:', tenantId);
+              
+              // PAUSE ONBOARDING: Instead of continuing onboarding, redirect to dashboard
+              console.log('🔄 Onboarding paused after tenant creation, redirecting to dashboard');
+              navigate('/dashboard', { replace: true });
+            }}
+          />
         </div>
       </div>
     );
@@ -308,14 +297,6 @@ export function OnboardingFlowContainer({ children }: OnboardingFlowContainerPro
           />
         );
       
-      case ONBOARDING_STEPS.INVITE_MEMBERS:
-        return (
-          <InviteMembersStep
-            onNext={() => handleStepComplete({})}
-            onSkip={() => handleStepSkip('User skipped team invitations')}
-          />
-        );
-      
       default:
         return (
           <div className="text-center space-y-4">
@@ -343,8 +324,8 @@ export function OnboardingFlowContainer({ children }: OnboardingFlowContainerPro
     );
   }
 
-  // Determine if we should show the journey map (only after path selection)
-  const shouldShowJourneyMap = chosenPath && currentStep !== ONBOARDING_STEPS.COMPANY_PROFILE && currentStep !== ONBOARDING_STEPS.SELECT_PATH;
+  // Determine if we should show the journey map (only after company setup)
+  const shouldShowJourneyMap = chosenPath && currentStep !== ONBOARDING_STEPS.COMPANY_PROFILE;
 
   return (
     <OnboardingStepLayout

@@ -15,6 +15,7 @@ export const CHAT_ENDPOINTS = {
 
 export const CHAT_SNAPSHOT_ENDPOINTS = {
   LIST: () => `/chat/chat-snapshots`,
+  HISTORY: (chatId: string) => `/chat/history/${chatId}`,
 };
 
 export type ChatEndpoint = 

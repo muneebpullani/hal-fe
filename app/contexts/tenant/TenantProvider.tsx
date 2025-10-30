@@ -28,11 +28,27 @@ interface TenantProviderProps {
 }
 
 export function TenantProvider({ children }: TenantProviderProps) {
-  const { isAuthenticated } = useAuth();
+  // Optional Auth hook - may not be available on login/signup routes
+  const useOptionalAuth = () => {
+    try {
+      const { useAuth } = require('../AuthContext');
+      return useAuth();
+    } catch {
+      return { isAuthenticated: false, isLoading: false };
+    }
+  };
+
+  const { isAuthenticated } = useOptionalAuth();
   const [currentTenant, setCurrentTenant] = useState<Tenant | null>(null);
   
   // Only call userState hook when authenticated - this includes tenant data
   const { data: userState, isLoading, error } = useUserState(isAuthenticated);
+
+  // Clean up old global tenant storage on mount to prevent cross-user contamination
+  useEffect(() => {
+    // Remove old global tenant storage to prevent cross-user contamination
+    localStorage.removeItem('current_tenant_id');
+  }, []);
 
   // Get tenants from userState instead of separate API call - memoized to prevent infinite re-renders
   const tenants = useMemo(() => {
@@ -44,8 +60,8 @@ export function TenantProvider({ children }: TenantProviderProps) {
       tier: 'free' as const, // Default value, should come from backend
       status: 'active' as const, // Default value, should come from backend
       enabled_platforms: [], // Default value, should come from backend
-      created_at: new Date().toISOString(), // Default value, should come from backend
-      updated_at: new Date().toISOString(), // Default value, should come from backend
+      created_at: Date.now(), // Default value, should come from backend
+      updated_at: Date.now(), // Default value, should come from backend
     })) || [];
   }, [userState?.available_tenants]);
 
@@ -53,6 +69,12 @@ export function TenantProvider({ children }: TenantProviderProps) {
 
   // Set current tenant based on user state
   useEffect(() => {
+    // Only process tenant data when authenticated
+    if (!isAuthenticated) {
+      setCurrentTenant(null);
+      return;
+    }
+
     if (userState?.current_tenant) {
       // Map UserState current_tenant to Tenant interface
       const tenant: Tenant = {
@@ -63,8 +85,8 @@ export function TenantProvider({ children }: TenantProviderProps) {
         tier: 'free', // Default value, should come from backend
         status: 'active', // Default value, should come from backend
         enabled_platforms: [], // Default value, should come from backend
-        created_at: new Date().toISOString(), // Default value, should come from backend
-        updated_at: new Date().toISOString(), // Default value, should come from backend
+        created_at: Date.now(), // Default value, should come from backend
+        updated_at: Date.now(), // Default value, should come from backend
       };
       // Only update if the tenant is actually different
       setCurrentTenant(prevTenant => {
@@ -87,16 +109,18 @@ export function TenantProvider({ children }: TenantProviderProps) {
     } else {
       setCurrentTenant(null);
     }
-  }, [userState, tenants]);
+  }, [isAuthenticated, userState, tenants]);
 
-  // Store current tenant in localStorage for persistence
+  // Store current tenant in localStorage for persistence (user-specific)
   useEffect(() => {
-    if (currentTenant) {
-      localStorage.setItem('current_tenant_id', currentTenant.tenant_id);
-    } else {
-      localStorage.removeItem('current_tenant_id');
+    if (currentTenant && userState?.user_id) {
+      // Store tenant ID with user ID to make it user-specific
+      localStorage.setItem(`current_tenant_id_${userState.user_id}`, currentTenant.tenant_id);
+    } else if (userState?.user_id) {
+      // Remove tenant ID for this user
+      localStorage.removeItem(`current_tenant_id_${userState.user_id}`);
     }
-  }, [currentTenant]);
+  }, [currentTenant, userState?.user_id]);
 
   const switchTenant = (tenantId: string) => {
     const tenant = tenants.find(t => t.tenant_id === tenantId);

@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { ContextErrorRecovery } from './ContextErrorRecovery';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -28,6 +29,18 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
     
+    // Enhanced logging for context errors
+    if (error.message.includes('must be used within')) {
+      console.error('🚨 Context Provider Error:', {
+        error: error.message,
+        stack: error.stack,
+        componentStack: errorInfo.componentStack,
+        userAgent: navigator.userAgent,
+        isSafari: /^((?!chrome|android).)*safari/i.test(navigator.userAgent),
+        timestamp: new Date().toISOString()
+      });
+    }
+    
     this.setState({
       error,
       errorInfo,
@@ -47,6 +60,17 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       if (this.props.fallback) {
         const FallbackComponent = this.props.fallback;
         return <FallbackComponent error={this.state.error!} resetError={this.resetError} />;
+      }
+
+      // Use context error recovery for context-related errors
+      if (this.state.error?.message.includes('must be used within')) {
+        return (
+          <ContextErrorRecovery
+            error={this.state.error}
+            onRetry={this.resetError}
+            onReload={() => window.location.reload()}
+          />
+        );
       }
 
       // Default error UI

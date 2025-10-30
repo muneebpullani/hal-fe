@@ -14,13 +14,15 @@ import {
   Database,
   CheckCircle,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  X
 } from 'lucide-react';
 
 export default function CreateTable() {
   const navigate = useNavigate();
   const [showImportWizard, setShowImportWizard] = useState(false);
   const [showImportToCreateWizard, setShowImportToCreateWizard] = useState(false);
+  const [showAddFieldsCard, setShowAddFieldsCard] = useState(true);
   
   // Debug: Log that we're on the create page (removed to prevent performance issues)
   // console.log('🏗️ CreateTable component rendered');
@@ -175,42 +177,56 @@ export default function CreateTable() {
       </div>
 
       {/* Field Management with Auto-Creation */}
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle className="text-lg">Add Fields</CardTitle>
-          <CardDescription>
-            {isTableCreated 
-              ? "Changes are saved automatically as you work"
-              : "Add your first field to automatically create the table"
-            }
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-2">
-            {[
-              { type: 'text', label: 'Text', icon: '📝' },
-              { type: 'email', label: 'Email', icon: '📧' },
-              { type: 'number', label: 'Number', icon: '🔢' },
-              { type: 'date', label: 'Date', icon: '📅' },
-              { type: 'boolean', label: 'Boolean', icon: '☑️' },
-              { type: 'select', label: 'Select', icon: '📋' },
-              { type: 'url', label: 'URL', icon: '🔗' }
-            ].map((fieldType) => (
+      {showAddFieldsCard && (
+        <Card className="mb-6">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-lg">Add Fields</CardTitle>
+                <CardDescription>
+                  {isTableCreated 
+                    ? "Changes are saved automatically as you work"
+                    : "Add your first field to automatically create the table"
+                  }
+                </CardDescription>
+              </div>
               <Button
-                key={fieldType.type}
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                onClick={() => addField(fieldType.type as any)}
-                className="flex items-center space-x-2 hover:bg-blue-50 hover:border-blue-300 transition-colors"
+                onClick={() => setShowAddFieldsCard(false)}
+                className="h-8 w-8 p-0 hover:bg-gray-100"
               >
-                <span>{fieldType.icon}</span>
-                <span>{fieldType.label}</span>
-                <Plus className="h-3 w-3" />
+                <X className="h-4 w-4" />
               </Button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { type: 'text', label: 'Text', icon: '📝' },
+                { type: 'email', label: 'Email', icon: '📧' },
+                { type: 'number', label: 'Number', icon: '🔢' },
+                { type: 'date', label: 'Date', icon: '📅' },
+                { type: 'boolean', label: 'Boolean', icon: '☑️' },
+                { type: 'select', label: 'Select', icon: '📋' },
+                { type: 'url', label: 'URL', icon: '🔗' }
+              ].map((fieldType) => (
+                <Button
+                  key={fieldType.type}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => addField(fieldType.type as any)}
+                  className="flex items-center space-x-2 hover:bg-blue-50 hover:border-blue-300 transition-colors"
+                >
+                  <span>{fieldType.icon}</span>
+                  <span>{fieldType.label}</span>
+                  <Plus className="h-3 w-3" />
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Data Table with Auto-Creation */}
       {fields.length > 0 && (
@@ -265,22 +281,6 @@ export default function CreateTable() {
         </Card>
       )}
 
-      {/* Auto-Creation Features Info */}
-      <Card className="mt-6 bg-blue-50 border-blue-200">
-        <CardContent className="py-4">
-          <div className="flex items-center space-x-2 text-blue-800">
-            <Database className="h-4 w-4" />
-            <span className="text-sm font-medium">Auto-Creation Features</span>
-          </div>
-          <div className="text-sm text-blue-700 mt-1">
-            • Table created automatically when you add your first field
-            • Table name changes sync in real-time
-            • Schema changes save automatically every 500ms
-            • No manual save buttons needed
-            • Version conflict resolution
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Import Wizard for existing tables */}
       {isTableCreated && tableId && (

@@ -370,6 +370,11 @@ export function EditableDataTable({
     const [localFieldName, setLocalFieldName] = useState(field.label);
     const [isOpen, setIsOpen] = useState(false);
 
+    // Sync local state with prop changes
+    React.useEffect(() => {
+      setLocalFieldName(field.label);
+    }, [field.label]);
+
     const handleSort = (direction: 'asc' | 'desc') => {
       setSorting([{ id: field.id, desc: direction === 'desc' }]);
     };

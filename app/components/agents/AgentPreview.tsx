@@ -1,8 +1,10 @@
 import { Badge } from '../ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Separator } from '../ui/separator';
+import { Button } from '../ui/button';
 import { Bot } from 'lucide-react';
 import { useToolsExtras, type ToolGroup } from '../../hooks/api/useAgents';
+import type { ReactNode } from 'react';
 
 interface AgentPreviewProps {
   name: string;
@@ -15,10 +17,16 @@ interface AgentPreviewProps {
     status: string;
     tools_available: number;
   }>;
+  modelConfiguration?: {
+    provider: string;
+    modelId: string;
+  };
+  actionButton?: ReactNode;
 }
 
-export function AgentPreview({ name, description, selectedTools, selectedDataSources }: AgentPreviewProps) {
+export function AgentPreview({ name, description, selectedTools, selectedDataSources, modelConfiguration, actionButton }: AgentPreviewProps) {
   const { data: toolsData } = useToolsExtras();
+  
 
   return (
     <Card>
@@ -45,18 +53,33 @@ export function AgentPreview({ name, description, selectedTools, selectedDataSou
           <Separator />
 
           <div className="space-y-3">
+            {modelConfiguration && (
+              <div>
+                <h4 className="font-medium text-sm">Model Configuration</h4>
+                <div className="mt-2 flex items-center space-x-2">
+                  <Badge variant="default" className="text-xs">
+                    {modelConfiguration.provider}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">•</span>
+                  <span className="text-sm text-muted-foreground">
+                    {modelConfiguration.modelId}
+                  </span>
+                </div>
+              </div>
+            )}
+
             <div>
               <h4 className="font-medium text-sm">Tools ({selectedTools.length})</h4>
               {selectedTools.length > 0 ? (
-                <div className="mt-2 space-y-1">
+                <div className="mt-2 flex flex-wrap gap-1">
                   {selectedTools.map(toolId => {
                     const toolGroup = toolsData?.find(group => group.id === toolId);
                     return toolGroup ? (
-                      <Badge key={toolId} variant="secondary" className="text-xs mr-1">
+                      <Badge key={toolId} variant="outline" className="text-xs">
                         {toolGroup.name}
                       </Badge>
                     ) : (
-                      <Badge key={toolId} variant="secondary" className="text-xs mr-1">
+                      <Badge key={toolId} variant="outline" className="text-xs">
                         {toolId}
                       </Badge>
                     );
@@ -70,10 +93,10 @@ export function AgentPreview({ name, description, selectedTools, selectedDataSou
             <div>
               <h4 className="font-medium text-sm">Data Sources ({selectedDataSources.length})</h4>
               {selectedDataSources.length > 0 ? (
-                <div className="mt-2 space-y-1">
-                  {selectedDataSources.map(dataSource => (
-                    <Badge key={dataSource.id} variant="outline" className="text-xs mr-1">
-                      {dataSource.name}
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {selectedDataSources.map((dataSource, index) => (
+                    <Badge key={`${dataSource.id}-${index}`} variant="outline" className="text-xs">
+                      {dataSource.name || dataSource.id || 'Unnamed Data Source'}
                     </Badge>
                   ))}
                 </div>
@@ -82,6 +105,16 @@ export function AgentPreview({ name, description, selectedTools, selectedDataSou
               )}
             </div>
           </div>
+          
+          {/* Action Button */}
+          {actionButton && (
+            <>
+              <Separator className="my-4" />
+              <div className="pt-2">
+                {actionButton}
+              </div>
+            </>
+          )}
         </div>
       </CardContent>
     </Card>

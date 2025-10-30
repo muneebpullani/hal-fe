@@ -1,5 +1,8 @@
 import { DataSourceList } from '../../components/data/DataSourceList';
 import { useTableDataSources } from '../../hooks/api/useDataSources';
+import { createMetaByKey } from '../../lib/utils/page-titles';
+
+export const meta = createMetaByKey('DATA_TABLES');
 
 export default function Tables() {
   const { data: tableDataSources = [], isLoading, error } = useTableDataSources();

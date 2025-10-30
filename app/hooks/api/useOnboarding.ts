@@ -48,22 +48,11 @@ export function useAvailablePaths(enabled: boolean = true) {
           name: 'Set up your first agent now',
           description: 'Create and customize your AI assistant',
           is_default: true,
-          steps: ['company_profile', 'select_path', 'create_first_agent', 'connect_channel', 'first_test_message'],
+          steps: ['company_profile', 'create_first_agent', 'connect_channel', 'first_test_message'],
           success_criteria: {
             agent_created: true,
             channel_connected: true,
             test_message_sent: true
-          }
-        },
-        {
-          id: 'team_setup',
-          name: 'Invite team first',
-          description: 'Collaborate with colleagues before setting up agents',
-          is_default: false,
-          steps: ['company_profile', 'select_path', 'invite_members', 'create_first_agent_later', 'connect_channel', 'first_test_message'],
-          success_criteria: {
-            team_invited: true,
-            agent_created: true
           }
         },
         {
@@ -113,6 +102,93 @@ export function useOnboardingFlow(enabled: boolean = true) {
         const journeyInfo = journeyState.journey_info;
         
         // Check if we have onboarding data
+        if (!onboardingData && journeyState.onboarding_step) {
+          // If user has onboarding_step but no tenant_onboarding data, create minimal onboarding state
+          return {
+            tenant_id: journeyState.current_tenant?.tenant_id || 'pending',
+            flow_id: 'tenant_onboarding_v2',
+            chosen_path: journeyInfo?.onboarding_progress?.chosen_path || 'agent_builder',
+            available_paths: [
+              {
+                id: 'agent_builder',
+                name: 'Set up your first agent now',
+                description: 'Create and customize your AI assistant',
+                is_default: true,
+                steps: ['company_profile', 'create_first_agent', 'connect_channel', 'first_test_message'],
+                success_criteria: {
+                  agent_created: true,
+                  channel_connected: true,
+                  test_message_sent: true
+                }
+              },
+              {
+                id: 'explorer',
+                name: 'Explore the platform',
+                description: 'Discover all features and capabilities',
+                is_default: false,
+                steps: ['company_profile', 'select_path', 'explore_platform'],
+                success_criteria: {
+                  platform_tour_completed: true
+                }
+              }
+            ],
+            // Use onboarding_step from user state
+            current_step: journeyState.onboarding_step,
+            steps: [
+              {
+                key: 'company_profile',
+                required: true,
+                status: journeyState.onboarding_step === 'company_profile' ? 'ACTIVE' : 
+                        journeyState.onboarding_step === 'select_path' ? 'COMPLETED' : 'PENDING',
+                updated_at: journeyState.onboarding_step === 'select_path' ? Date.now() : null,
+                completed_by: journeyState.onboarding_step === 'select_path' ? journeyState.user_id : null,
+                step_data: {}
+              },
+              {
+                key: 'select_path',
+                required: true,
+                status: journeyState.onboarding_step === 'select_path' ? 'ACTIVE' : 
+                        journeyState.onboarding_step === 'create_first_agent' ? 'COMPLETED' : 'PENDING',
+                updated_at: journeyState.onboarding_step === 'create_first_agent' ? Date.now() : null,
+                completed_by: journeyState.onboarding_step === 'create_first_agent' ? journeyState.user_id : null,
+                step_data: {}
+              }
+            ],
+            completed_steps: journeyState.onboarding_step === 'select_path' ? ['company_profile'] : 
+                            journeyState.onboarding_step === 'create_first_agent' ? ['company_profile', 'select_path'] : [],
+            skipped_steps: [],
+            auto_skipped_steps: [],
+            overall_progress: {
+              required_total: 2,
+              required_completed: journeyState.onboarding_step === 'select_path' ? 1 : 
+                                 journeyState.onboarding_step === 'create_first_agent' ? 2 : 0,
+              score: journeyState.onboarding_step === 'select_path' ? 0.5 : 
+                     journeyState.onboarding_step === 'create_first_agent' ? 1.0 : 0,
+              completed_at: null
+            },
+            path_progress: {
+              path_id: journeyInfo?.onboarding_progress?.chosen_path || 'agent_builder',
+              total_steps: 2,
+              completed_steps: journeyState.onboarding_step === 'select_path' ? 1 : 
+                              journeyState.onboarding_step === 'create_first_agent' ? 2 : 0,
+              active_step: journeyState.onboarding_step,
+              completion_percentage: journeyState.onboarding_step === 'select_path' ? 50 : 
+                                     journeyState.onboarding_step === 'create_first_agent' ? 100 : 0,
+              estimated_remaining_time: journeyState.onboarding_step === 'select_path' ? 5 : 
+                                        journeyState.onboarding_step === 'create_first_agent' ? 0 : 10
+            },
+            state: journeyState.status === 'HAS_TENANTS' ? 'COMPLETED' : 'ACTIVE',
+            started_at: journeyInfo?.user_created_at || Date.now(),
+            updated_at: Date.now(),
+            completed_at: journeyState.status === 'HAS_TENANTS' ? Date.now() : null,
+            user_context: {
+              goal: journeyInfo?.onboarding_progress?.chosen_path || 'build_agent',
+              team_size: journeyInfo?.is_multi_tenant ? 'team' : 'solo'
+            },
+            session_data: {}
+          };
+        }
+        
         if (!onboardingData) {
           // If user needs a tenant, they should go through company creation first
           if (journeyState.status === 'needs_tenant') {
@@ -127,22 +203,11 @@ export function useOnboardingFlow(enabled: boolean = true) {
                   name: 'Set up your first agent now',
                   description: 'Create and customize your AI assistant',
                   is_default: true,
-                  steps: ['company_profile', 'select_path', 'create_first_agent', 'connect_channel', 'first_test_message'],
+                  steps: ['company_profile', 'create_first_agent', 'connect_channel', 'first_test_message'],
                   success_criteria: {
                     agent_created: true,
                     channel_connected: true,
                     test_message_sent: true
-                  }
-                },
-                {
-                  id: 'team_setup',
-                  name: 'Invite team first',
-                  description: 'Collaborate with colleagues before setting up agents',
-                  is_default: false,
-                  steps: ['company_profile', 'select_path', 'invite_members', 'create_first_agent_later', 'connect_channel', 'first_test_message'],
-                  success_criteria: {
-                    team_invited: true,
-                    agent_created: true
                   }
                 },
                 {
@@ -167,7 +232,7 @@ export function useOnboardingFlow(enabled: boolean = true) {
                   step_data: {}
                 },
                 {
-                  key: 'select_path',
+                  key: 'create_first_agent',
                   required: true,
                   status: 'PENDING',
                   updated_at: null,
@@ -208,7 +273,7 @@ export function useOnboardingFlow(enabled: boolean = true) {
         
         // Convert journey state to onboarding flow state
         return {
-          tenant_id: onboardingData.tenant_id,
+          tenant_id: journeyState.current_tenant?.tenant_id || 'pending',
           flow_id: 'tenant_onboarding_v2',
           chosen_path: journeyInfo?.onboarding_progress?.chosen_path || 'agent_builder',
           available_paths: [
@@ -217,22 +282,11 @@ export function useOnboardingFlow(enabled: boolean = true) {
               name: 'Set up your first agent now',
               description: 'Create and customize your AI assistant',
               is_default: true,
-              steps: ['company_profile', 'select_path', 'create_first_agent', 'connect_channel', 'first_test_message'],
+              steps: ['company_profile', 'create_first_agent', 'connect_channel', 'first_test_message'],
               success_criteria: {
                 agent_created: true,
                 channel_connected: true,
                 test_message_sent: true
-              }
-            },
-            {
-              id: 'team_setup',
-              name: 'Invite team first',
-              description: 'Collaborate with colleagues before setting up agents',
-              is_default: false,
-              steps: ['company_profile', 'select_path', 'invite_members', 'create_first_agent_later', 'connect_channel', 'first_test_message'],
-              success_criteria: {
-                team_invited: true,
-                agent_created: true
               }
             },
             {
@@ -246,37 +300,55 @@ export function useOnboardingFlow(enabled: boolean = true) {
               }
             }
           ],
-          current_step: onboardingData.current_step,
-          steps: onboardingData.required_steps.map(stepKey => ({
-            key: stepKey,
-            required: true,
-            status: onboardingData.completed_steps.includes(stepKey) ? 'COMPLETED' : 
-                    stepKey === onboardingData.current_step ? 'ACTIVE' : 'PENDING',
-            updated_at: onboardingData.completed_steps.includes(stepKey) ? Date.now() : null,
-            completed_by: onboardingData.completed_steps.includes(stepKey) ? journeyState.user_id : null,
-            step_data: stepKey === onboardingData.current_step ? (onboardingData.next_step?.step_data || {}) : {}
-          })),
-          completed_steps: onboardingData.completed_steps,
+          // Use onboarding_step from user state instead of tenant_onboarding.current_step
+          current_step: journeyState.onboarding_step || 'company_profile',
+          steps: [
+            {
+              key: 'company_profile',
+              required: true,
+              status: journeyState.onboarding_step === 'company_profile' ? 'ACTIVE' : 
+                      journeyState.onboarding_step === 'select_path' ? 'COMPLETED' : 'PENDING',
+              updated_at: journeyState.onboarding_step === 'select_path' ? Date.now() : null,
+              completed_by: journeyState.onboarding_step === 'select_path' ? journeyState.user_id : null,
+              step_data: {}
+            },
+            {
+              key: 'select_path',
+              required: true,
+              status: journeyState.onboarding_step === 'select_path' ? 'ACTIVE' : 
+                      journeyState.onboarding_step === 'create_first_agent' ? 'COMPLETED' : 'PENDING',
+              updated_at: journeyState.onboarding_step === 'create_first_agent' ? Date.now() : null,
+              completed_by: journeyState.onboarding_step === 'create_first_agent' ? journeyState.user_id : null,
+              step_data: {}
+            }
+          ],
+          completed_steps: journeyState.onboarding_step === 'select_path' ? ['company_profile'] : 
+                          journeyState.onboarding_step === 'create_first_agent' ? ['company_profile', 'select_path'] : [],
           skipped_steps: [],
           auto_skipped_steps: [],
           overall_progress: {
-            required_total: onboardingData.required_steps.length,
-            required_completed: onboardingData.completed_steps.length,
-            score: onboardingData.progress_score,
-            completed_at: onboardingData.is_complete ? Date.now() : null
+            required_total: 2,
+            required_completed: journeyState.onboarding_step === 'select_path' ? 1 : 
+                               journeyState.onboarding_step === 'create_first_agent' ? 2 : 0,
+            score: journeyState.onboarding_step === 'select_path' ? 0.5 : 
+                   journeyState.onboarding_step === 'create_first_agent' ? 1.0 : 0,
+            completed_at: null
           },
           path_progress: {
             path_id: journeyInfo?.onboarding_progress?.chosen_path || 'agent_builder',
-            total_steps: onboardingData.required_steps.length,
-            completed_steps: onboardingData.completed_steps.length,
-            active_step: onboardingData.current_step || onboardingData.required_steps[0],
-            completion_percentage: onboardingData.progress_score * 100,
-            estimated_remaining_time: Math.max(0, (onboardingData.required_steps.length - onboardingData.completed_steps.length) * 5) // 5 minutes per step
+            total_steps: 2,
+            completed_steps: journeyState.onboarding_step === 'select_path' ? 1 : 
+                            journeyState.onboarding_step === 'create_first_agent' ? 2 : 0,
+            active_step: journeyState.onboarding_step || 'company_profile',
+            completion_percentage: journeyState.onboarding_step === 'select_path' ? 50 : 
+                                   journeyState.onboarding_step === 'create_first_agent' ? 100 : 0,
+            estimated_remaining_time: journeyState.onboarding_step === 'select_path' ? 5 : 
+                                      journeyState.onboarding_step === 'create_first_agent' ? 0 : 10
           },
-          state: onboardingData.is_complete ? 'COMPLETED' : 'ACTIVE',
+          state: journeyState.status === 'HAS_TENANTS' ? 'COMPLETED' : 'ACTIVE',
           started_at: journeyInfo?.user_created_at || Date.now(),
           updated_at: Date.now(),
-          completed_at: onboardingData.is_complete ? Date.now() : null,
+          completed_at: journeyState.status === 'HAS_TENANTS' ? Date.now() : null,
           user_context: {
             goal: journeyInfo?.onboarding_progress?.chosen_path || 'build_agent',
             team_size: journeyInfo?.is_multi_tenant ? 'team' : 'solo'

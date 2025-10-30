@@ -7,6 +7,10 @@ import { CreateTenantForm } from './CreateTenantForm';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Building2, ArrowRight, Sparkles, Users, Zap, CheckCircle } from 'lucide-react';
+import { useCreateTenant, useRefreshTenantToken } from '../../hooks/api/useTenants';
+import { useQueryClient } from '@tanstack/react-query';
+import { tenantKeys } from '../../hooks/api/useTenants';
+import { useTenantTokenRefresh } from '../../lib/auth/token-refresh';
 
 interface OnboardingFlowProps {
   onComplete?: () => void;
@@ -18,14 +22,16 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const { data: userState, isLoading, error } = useUserState(isAuthenticated);
   const [showForm, setShowForm] = useState(true);
   const [isSuccess, setIsSuccess] = useState(false);
+  
+  const createTenantMutation = useCreateTenant();
+  const { refreshTokenAfterTenantCreation } = useTenantTokenRefresh();
 
   useEffect(() => {
     if (userState) {
       console.log('🔄 OnboardingFlow: User state received:', userState.status);
       switch (userState.status) {
         case 'needs_tenant':
-        case 'needs_onboarding':
-          // Both states mean user needs to create company/tenant
+          // User needs to create company/tenant
           console.log('🔄 OnboardingFlow: User needs to create company/tenant');
           // Show the modern company creation flow
           break;
@@ -37,8 +43,12 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     }
   }, [userState, navigate]);
 
-  const handleFormSubmit = (tenantId: string) => {
-    console.log('Tenant created successfully:', tenantId);
+  const handleFormSubmit = async (tenantId: string) => {
+    console.log('🔄 Tenant created successfully:', tenantId);
+    
+    // Refresh token to include tenant context
+    await refreshTokenAfterTenantCreation();
+    
     setIsSuccess(true);
     onComplete?.();
   };
@@ -134,7 +144,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   }
 
   // Show welcome screen or form for users who need to create a company/tenant
-  if (userState?.status === 'needs_tenant' || userState?.status === 'needs_onboarding') {
+  if (userState?.status === 'needs_tenant' || userState?.status === 'has_tenants_needs_onboarding') {
     return (
       <div className="min-h-screen bg-background">
         <main className="max-w-6xl mx-auto px-4 py-8">

@@ -38,7 +38,7 @@ export function useAutoTableCreation() {
   const [localRows, setLocalRows] = useState<TableRowData[]>([
     { id: 'row_1' }
   ]);
-  const [tableName, setTableName] = useState('Untitled Database');
+  const [tableName, setTableNameState] = useState('Untitled Database');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [syncStatus, setSyncStatus] = useState<'synced' | 'syncing' | 'error' | 'creating'>('synced');
   
@@ -81,7 +81,7 @@ export function useAutoTableCreation() {
       const payload = {
         table_name: tableName,
         description: `Table for ${tableName}`,
-        fields: Object.fromEntries(
+        properties: Object.fromEntries(
           localFields.map(field => [
             field.name,
             {
@@ -125,6 +125,11 @@ export function useAutoTableCreation() {
       setIsTableCreated(true);
       setSyncStatus('synced');
       setHasUnsavedChanges(false);
+      
+      // Set the initial version from the creation response
+      if (response.version) {
+        lastSyncedVersionRef.current = response.version;
+      }
       
       toast.success('Table created successfully!');
       
@@ -174,7 +179,8 @@ export function useAutoTableCreation() {
         
         console.log('🔄 Attempting to sync changes:', {
           tableId,
-          changes: apiChanges
+          changes: apiChanges,
+          expectedVersion: lastSyncedVersionRef.current
         });
         
         const response = await patchTableSchema.mutateAsync({
@@ -345,8 +351,8 @@ export function useAutoTableCreation() {
     // If table exists, sync the change
     if (isTableCreated) {
       const changes = {
-        fields: Object.fromEntries(
-          [...localFields, newField].map(field => [
+        fields_to_add: Object.fromEntries(
+          [newField].map(field => [
             field.name,
             {
               type: convertUIToAPIType(field.type),
@@ -378,7 +384,8 @@ export function useAutoTableCreation() {
 
   // Real-time table name updates
   const updateTableName = useCallback((newName: string) => {
-    setTableName(newName);
+    // Update local state directly using the actual state setter
+    setTableNameState(newName);
     setHasUnsavedChanges(true);
     
     // Track user interaction when name changes from default
@@ -417,7 +424,7 @@ export function useAutoTableCreation() {
     // If table exists, sync the change
     if (isTableCreated && tableId) {
       const changes = {
-        fields: Object.fromEntries(
+        fields_to_update: Object.fromEntries(
           updatedFields.map(field => [
             field.name,
             {
@@ -441,7 +448,9 @@ export function useAutoTableCreation() {
         property,
         value,
         tableId,
-        changes: changes.fields
+        isTableCreated,
+        changes: changes.fields_to_update,
+        updatedFields: updatedFields.map(f => ({ id: f.id, name: f.name, label: f.label }))
       });
 
       pendingChangesRef.current = { ...pendingChangesRef.current, ...changes };

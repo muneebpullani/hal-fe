@@ -4,4 +4,5 @@ export * from './tenant';
 export * from './api';
 export * from './common';
 export * from './chat';
-export * from './data-sources'; 
+export * from './data-sources';
+export * from './playground'; 

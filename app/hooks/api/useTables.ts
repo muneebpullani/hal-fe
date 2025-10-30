@@ -119,7 +119,7 @@ interface TableQueryResponse {
 interface CreateTableRequest {
   table_name: string;
   description: string;
-  fields: Record<string, TableField>;
+  properties: Record<string, TableField>;
   ui: {
     display_order: string[];
     hidden_fields: string[];

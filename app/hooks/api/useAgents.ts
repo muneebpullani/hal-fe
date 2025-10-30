@@ -29,7 +29,7 @@ export interface AgentApiResponse {
       guardrails: string;
       postfix: string;
     };
-    model_config: {
+    model_configuration: {
       provider: string;
       model_id: string;
     };
@@ -41,7 +41,13 @@ export interface AgentApiResponse {
       status: string;
       tools_available: number;
     }>;
-    toolsets: any[];
+    tools: Array<{
+      id: string;
+      enabled: boolean;
+      tools: any[];
+      tool_overrides: any;
+    }>;
+    toolsets: any[]; // Keep for backward compatibility
   };
 }
 
@@ -176,6 +182,10 @@ export function useAgents() {
     queryFn: async () => {
       return await apiClient.get<AgentApiResponse[]>(AGENT_ENDPOINTS.LIST());
     },
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    refetchOnWindowFocus: false, // Don't refetch on window focus
+    refetchOnMount: false, // Don't always refetch on mount
+    retry: 2, // Retry failed requests up to 2 times
   });
 }
 
@@ -229,6 +239,35 @@ export function useDeleteAgent() {
   });
 }
 
+export function usePatchAgent() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async ({ 
+      agentId, 
+      data 
+    }: { 
+      agentId: string; 
+      data: AgentVersionPatchRequest 
+    }) => {
+      return await apiClient.patch<AgentVersionPatchResponse>(
+        AGENT_ENDPOINTS.PATCH(agentId), 
+        data
+      );
+    },
+    onSuccess: (data, variables) => {
+      // Invalidate all agent-related queries
+      queryClient.invalidateQueries({ queryKey: agentKeys.all });
+      queryClient.invalidateQueries({ queryKey: agentKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: agentKeys.detail(variables.agentId) });
+      
+      // Force refetch the agents list immediately
+      queryClient.refetchQueries({ queryKey: agentKeys.lists() });
+      queryClient.refetchQueries({ queryKey: agentKeys.detail(variables.agentId) });
+    },
+  });
+}
+
 export function usePatchAgentVersion() {
   const queryClient = useQueryClient();
   
@@ -262,5 +301,67 @@ export function useToolsExtras() {
       return await apiClient.get<ToolGroup[]>(AGENT_ENDPOINTS.TOOLS_EXTRAS());
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+}
+
+// Model-related types
+export interface ModelProvider {
+  value: string;
+  label: string;
+  description: string;
+  model_count: number;
+  is_active: boolean;
+}
+
+export interface ModelInfo {
+  provider: string;
+  model_id: string;
+  display_name: string;
+  description: string;
+  capabilities: string[];
+  context_window: number | null;
+  max_output_tokens: number | null;
+  cost_per_input_token: number | null;
+  cost_per_output_token: number | null;
+  is_active: boolean;
+}
+
+// Model-related query keys
+export const modelKeys = {
+  all: ['models'] as const,
+  providers: () => [...modelKeys.all, 'providers'] as const,
+  list: (provider?: string) => [...modelKeys.all, 'list', { provider }] as const,
+  byProvider: (provider: string) => [...modelKeys.all, 'provider', provider] as const,
+};
+
+// Model-related hooks
+export function useModelProviders() {
+  return useQuery({
+    queryKey: modelKeys.providers(),
+    queryFn: async () => {
+      return await apiClient.get<ModelProvider[]>(AGENT_ENDPOINTS.MODELS_PROVIDERS());
+    },
+    staleTime: 10 * 60 * 1000, // 10 minutes - providers don't change often
+  });
+}
+
+export function useAvailableModels(provider?: string) {
+  return useQuery({
+    queryKey: modelKeys.list(provider),
+    queryFn: async () => {
+      return await apiClient.get<ModelInfo[]>(AGENT_ENDPOINTS.MODELS(provider));
+    },
+    staleTime: 10 * 60 * 1000, // 10 minutes - models don't change often
+  });
+}
+
+export function useModelsByProvider(provider: string) {
+  return useQuery({
+    queryKey: modelKeys.byProvider(provider),
+    queryFn: async () => {
+      return await apiClient.get<ModelInfo[]>(AGENT_ENDPOINTS.MODELS_BY_PROVIDER(provider));
+    },
+    enabled: !!provider,
+    staleTime: 10 * 60 * 1000, // 10 minutes
   });
 }

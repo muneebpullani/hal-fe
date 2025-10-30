@@ -6,6 +6,8 @@ export default [
     route("/", "routes/redirect-to-dashboard.tsx"),
     route("login", "routes/login.tsx"),
     route("signup", "routes/signup.tsx"),
+    // Public chat route - accessible without authentication
+    route(":tenantSlug/chat", "routes/public-chat.tsx"),
     route(null, "components/OnboardingLayout.tsx", [
       route("onboarding", "routes/onboarding.tsx"),
       route("onboarding/company-profile", "routes/onboarding/company-profile.tsx"),
@@ -23,6 +25,7 @@ export default [
       route("dashboard", "routes/dashboard.tsx"),
       route("query-management", "routes/query-management.tsx"),
       route("chat-monitor", "routes/chat-monitor.tsx"),
+      route("chat-playground", "routes/chat-playground.tsx"),
           route("agents", "routes/agents.tsx"),
           route("agents/create", "routes/agents/create.tsx"),
           route("agents/:agentId/configure", "routes/agents/configure.tsx"),
@@ -34,9 +37,6 @@ export default [
       route("data/tables/create", "routes/data/tables/create-with-api.tsx"),
       route("data/tables/edit/:tableId", "routes/data/tables/edit.tsx"),
       route("connections", "routes/connections.tsx"),
-      route("channels/whatsapp", "routes/channels/whatsapp.tsx"),
-      route("channels/instagram", "routes/channels/instagram.tsx"),
-      route("channels/web-chat", "routes/channels/web-chat.tsx"),
       route("team", "routes/team.tsx"),
       route("chats", "routes/chats.tsx"),
       route("platforms", "routes/platforms.tsx"),
@@ -44,6 +44,9 @@ export default [
       route("analytics", "routes/analytics.tsx"),
       route("users", "routes/users.tsx"),
       route("settings", "routes/settings.tsx"),
+      route("tenant-providers", "routes/tenant-providers.tsx"),
+      route("tenant-providers/add", "routes/tenant-providers/add.tsx"),
+      route("tenant-providers/:provider/edit", "routes/tenant-providers/edit.tsx"),
       route("billing", "routes/billing.tsx"),
       // Add more protected routes here as needed
     ]),

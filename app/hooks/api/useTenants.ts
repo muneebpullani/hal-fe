@@ -252,3 +252,29 @@ export function useDeleteTenant() {
     },
   });
 }
+
+// Refresh tenant token after tenant creation
+export function useRefreshTenantToken() {
+  return useMutation({
+    mutationFn: async (refreshToken: string): Promise<{ access_token: string; refresh_token: string }> => {
+      const axios = (await import('axios')).default;
+      const response = await axios.post(AUTH_ENDPOINTS.REFRESH_TENANT_TOKEN, {
+        refresh_token: refreshToken
+      }, {
+        baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      return response.data;
+    },
+    onSuccess: (data) => {
+      // Update the stored token with the new access token
+      localStorage.setItem('auth_token', data.access_token);
+      console.log('✅ Tenant token refreshed successfully');
+    },
+    onError: (error) => {
+      console.error('❌ Failed to refresh tenant token:', error);
+    },
+  });
+}

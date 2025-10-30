@@ -5,6 +5,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { UserStateRouter } from '../components/routing';
 import { CheckCircle, X, Users, Building2 } from 'lucide-react';
+import { createMetaByKey } from '../lib/utils/page-titles';
+
+export const meta = createMetaByKey('INVITATIONS');
 
 function InvitationsContent() {
   const navigate = useNavigate();

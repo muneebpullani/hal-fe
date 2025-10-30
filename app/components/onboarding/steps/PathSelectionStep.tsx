@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '../../ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Badge } from '../../ui/badge';
+import { ButtonSpinner } from '../../../lib/utils/spinner';
 import { 
   Bot, 
   Users, 
@@ -52,23 +53,6 @@ export function PathSelectionStep({
       timeEstimate: '5-10 minutes',
       difficulty: 'Beginner',
       gradient: 'from-blue-500 to-indigo-600'
-    },
-    team_setup: {
-      icon: Users,
-      color: 'bg-gradient-to-br from-emerald-50 to-green-100',
-      iconColor: 'text-emerald-600',
-      iconBg: 'bg-emerald-100',
-      badge: 'Collaborative',
-      badgeColor: 'bg-emerald-600 text-white',
-      features: [
-        'Invite team members first',
-        'Set up roles and permissions',
-        'Collaborate on agent creation',
-        'Built for teamwork'
-      ],
-      timeEstimate: '10-15 minutes',
-      difficulty: 'Intermediate',
-      gradient: 'from-emerald-500 to-green-600'
     },
     explorer: {
       icon: Compass,
@@ -262,7 +246,7 @@ export function PathSelectionStep({
             >
               {isSelecting ? (
                 <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                  <ButtonSpinner />
                   Selecting Path...
                 </>
               ) : (

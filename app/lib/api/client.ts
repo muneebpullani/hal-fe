@@ -8,11 +8,21 @@ import { showErrorToast, normalizeAPIError } from './error-handling';
 
 class ApiClient {
   private client: AxiosInstance;
+  private isRefreshing: boolean = false;
+  private refreshQueue: Array<{
+    resolve: (value: any) => void;
+    reject: (error: any) => void;
+    config: any;
+  }> = [];
 
   constructor() {
+    // Allow timeout to be configured via environment variable
+    const timeout = parseInt((import.meta as any).env?.VITE_API_TIMEOUT || '30000', 10);
+    
     this.client = axios.create({
-      baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
-      timeout: 10000,
+      baseURL: (import.meta as any).env?.VITE_API_BASE_URL || '/api',
+      timeout: timeout, // Configurable timeout (default 30s)
+      withCredentials: true, // Include cookies in all requests for refresh token support
       headers: {
         'Content-Type': 'application/json',
       },
@@ -24,16 +34,10 @@ class ApiClient {
   private setupInterceptors() {
     // Request interceptor
     this.client.interceptors.request.use(
-      (config: InternalAxiosRequestConfig) => {
+      async (config: InternalAxiosRequestConfig) => {
         const token = getStoredToken();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
-        }
-
-        // Add tenant ID if available
-        const tenantId = this.getTenantId();
-        if (tenantId) {
-          config.headers['X-Tenant-ID'] = tenantId;
         }
 
         // Preserve custom headers (If-Match, Idempotency-Key, etc.)
@@ -47,7 +51,7 @@ class ApiClient {
         }
 
         // Add request logging in development
-        if (import.meta.env.DEV) {
+        if ((import.meta as any).env?.DEV) {
           console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`);
           console.log('PAYLOAD:', JSON.stringify(config.data, null, 2));
           console.log('PARAMS:', config.params);
@@ -65,7 +69,7 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response: AxiosResponse) => {
         // Add response logging in development
-        if (import.meta.env.DEV) {
+        if ((import.meta as any).env?.DEV) {
           console.log(`✅ API Response: ${response.config.method?.toUpperCase()} ${response.config.url}`, {
             status: response.status,
             data: response.data,
@@ -74,8 +78,99 @@ class ApiClient {
 
         return response;
       },
-      (error: AxiosError) => {
+      async (error: AxiosError) => {
         const { response } = error;
+
+        // Handle token expiration (401 Unauthorized)
+        if (response?.status === 401 && error.config && !(error.config as any)._retry) {
+          // Check if this is already a refresh request to avoid infinite loops
+          if (error.config.url?.includes('/auth/dashboard/refresh')) {
+            console.log('❌ Refresh token is invalid/expired, redirecting to login');
+            localStorage.removeItem('auth_token');
+            this.isRefreshing = false;
+            window.location.href = '/login';
+            return Promise.reject(error);
+          }
+          
+          // Skip token refresh for certain endpoints that don't require authentication
+          const skipRefreshEndpoints = ['/auth/dashboard/login', '/auth/signup', '/auth/dashboard/authenticate'];
+          if (skipRefreshEndpoints.some(endpoint => error.config?.url?.includes(endpoint))) {
+            console.log('ℹ️ Skipping token refresh for authentication endpoint:', error.config?.url);
+            return Promise.reject(error);
+          }
+          
+          // Prevent multiple simultaneous refresh attempts
+          if (this.isRefreshing) {
+            console.log('🔄 Token refresh already in progress, queuing request...');
+            // Queue this request to be retried after refresh completes
+            return new Promise((resolve, reject) => {
+              this.refreshQueue.push({
+                resolve,
+                reject,
+                config: error.config
+              });
+            });
+          }
+          
+          // Check if we have a stored token before attempting refresh
+          const storedToken = getStoredToken();
+          if (!storedToken) {
+            console.log('ℹ️ No stored token found, skipping refresh attempt');
+            return Promise.reject(error);
+          }
+          
+          try {
+            console.log('🔄 Access token expired, attempting to refresh...');
+            this.isRefreshing = true;
+            
+            // Mark this request as retried to avoid infinite loops
+            (error.config as any)._retry = true;
+            
+            // Call refresh endpoint (refresh token is in HTTP-only cookie)
+            const refreshResponse = await this.client.post('/auth/dashboard/refresh');
+            
+            if (refreshResponse.data.access_token) {
+              // Update stored token
+              const { setStoredToken } = await import('../auth/auth');
+              setStoredToken(refreshResponse.data.access_token);
+              
+              // Update the failed request with new token
+              error.config.headers.Authorization = `Bearer ${refreshResponse.data.access_token}`;
+              
+              console.log('✅ Token refreshed successfully, retrying request...');
+              
+              // Process queued requests
+              this.processRefreshQueue(refreshResponse.data.access_token);
+              
+              this.isRefreshing = false;
+              
+              // Retry the original request
+              return this.client.request(error.config);
+            }
+          } catch (refreshError: any) {
+            console.error('❌ Token refresh failed:', refreshError);
+            
+            // Reject all queued requests
+            this.rejectRefreshQueue(refreshError);
+            
+            this.isRefreshing = false;
+            
+            // If refresh fails with 401, the refresh token is expired/invalid
+            if (refreshError.response?.status === 401) {
+              console.log('🚨 Refresh token expired/invalid, clearing auth and redirecting to login');
+              localStorage.removeItem('auth_token');
+              // Clear any pending requests to prevent further loops
+              this.client.defaults.headers.common['Authorization'] = '';
+              window.location.href = '/login';
+              return Promise.reject(new Error('Refresh token expired'));
+            }
+            
+            // For other refresh errors, also redirect to login
+            localStorage.removeItem('auth_token');
+            window.location.href = '/login';
+            return Promise.reject(refreshError);
+          }
+        }
 
         // Handle rate limiting
         if (response?.status === 429) {
@@ -130,7 +225,12 @@ class ApiClient {
 
         // Handle network errors
         if (!response) {
-          return Promise.reject(new Error('Network error'));
+          // Check if it's a timeout error
+          if (error.code === 'ECONNABORTED' && error.message.includes('timeout')) {
+            const timeoutMs = error.config?.timeout || 'unknown';
+            return Promise.reject(new Error(`Request timed out after ${timeoutMs}ms. Please try again or check your connection.`));
+          }
+          return Promise.reject(new Error('Network error - please check your connection'));
         }
 
         // Enhanced error handling for structured API errors
@@ -163,10 +263,7 @@ class ApiClient {
     );
   }
 
-  private getTenantId(): string | null {
-    // This will be replaced with tenant context later
-    return localStorage.getItem('current_tenant_id');
-  }
+
 
   // Generic request methods with retry support
   async get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
@@ -204,6 +301,45 @@ class ApiClient {
     });
   }
 
+  // Method to clear refresh state (useful for logout)
+  public clearRefreshState(): void {
+    this.isRefreshing = false;
+    this.refreshQueue = [];
+  }
+
+  // Process queued requests after successful token refresh
+  private processRefreshQueue(newToken: string): void {
+    console.log(`🔄 Processing ${this.refreshQueue.length} queued requests...`);
+    
+    this.refreshQueue.forEach(({ resolve, config }) => {
+      // Update the request with the new token
+      config.headers.Authorization = `Bearer ${newToken}`;
+      
+      // Retry the request
+      this.client.request(config)
+        .then(resolve)
+        .catch((error) => {
+          console.error('❌ Queued request failed:', error);
+          resolve(Promise.reject(error));
+        });
+    });
+    
+    // Clear the queue
+    this.refreshQueue = [];
+  }
+
+  // Reject all queued requests when refresh fails
+  private rejectRefreshQueue(error: any): void {
+    console.log(`❌ Rejecting ${this.refreshQueue.length} queued requests...`);
+    
+    this.refreshQueue.forEach(({ reject }) => {
+      reject(error);
+    });
+    
+    // Clear the queue
+    this.refreshQueue = [];
+  }
+
 }
 
 export const apiClient = new ApiClient();
@@ -211,4 +347,10 @@ export const apiClient = new ApiClient();
 export async function fetchChatSnapshots(params: Record<string, any>): Promise<ChatSnapshotResponse> {
   const query = new URLSearchParams(params).toString();
   return await apiClient.get<ChatSnapshotResponse>(`${CHAT_SNAPSHOT_ENDPOINTS.LIST()}?${query}`);
+}
+
+export async function fetchChatHistory(chatId: string, params: Record<string, any> = {}): Promise<any> {
+  const query = new URLSearchParams(params).toString();
+  const url = query ? `${CHAT_SNAPSHOT_ENDPOINTS.HISTORY(chatId)}?${query}` : CHAT_SNAPSHOT_ENDPOINTS.HISTORY(chatId);
+  return await apiClient.get(url);
 } 

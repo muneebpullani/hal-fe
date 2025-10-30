@@ -16,6 +16,7 @@ import type {
   ChatSnapshot,
   ChatSnapshotResponse
 } from '../../types/chat';
+import { ChatStatus } from '../../types/chat-snapshot-enums';
 import type { ApiResponse, PaginatedResponse } from '../../types/api';
 
 // Mock chat data for development
@@ -26,7 +27,7 @@ const mockChats: Chat[] = [
     customerId: 'customer-1',
     customerName: 'John Smith',
     customerAvatar: 'https://via.placeholder.com/40',
-    status: 'active',
+    status: ChatStatus.OPEN,
     lastMessage: 'Hello, I need help with my order',
     lastMessageAt: '2024-01-15T10:30:00Z',
     assignedTo: 'agent-1',
@@ -43,7 +44,7 @@ const mockChats: Chat[] = [
     customerId: 'customer-2',
     customerName: 'Jane Doe',
     customerAvatar: 'https://via.placeholder.com/40',
-    status: 'pending',
+    status: ChatStatus.OPEN,
     lastMessage: 'Thanks for the help!',
     lastMessageAt: '2024-01-15T09:45:00Z',
     assignedTo: null,
@@ -60,7 +61,7 @@ const mockChats: Chat[] = [
     customerId: 'customer-3',
     customerName: 'Mike Johnson',
     customerAvatar: 'https://via.placeholder.com/40',
-    status: 'active',
+    status: ChatStatus.OPEN,
     lastMessage: 'When will my refund be processed?',
     lastMessageAt: '2024-01-15T11:15:00Z',
     assignedTo: null,
@@ -77,7 +78,7 @@ const mockChats: Chat[] = [
     customerId: 'customer-4',
     customerName: 'Sarah Wilson',
     customerAvatar: 'https://via.placeholder.com/40',
-    status: 'resolved',
+    status: ChatStatus.RESOLVED,
     lastMessage: 'Perfect, that solved my issue!',
     lastMessageAt: '2024-01-15T08:20:00Z',
     assignedTo: 'agent-2',
@@ -94,7 +95,7 @@ const mockChats: Chat[] = [
     customerId: 'customer-5',
     customerName: 'Alice Brown',
     customerAvatar: 'https://via.placeholder.com/40',
-    status: 'active',
+    status: ChatStatus.OPEN,
     lastMessage: 'Can you help me with my account settings?',
     lastMessageAt: '2024-01-15T12:00:00Z',
     assignedTo: null,
@@ -111,7 +112,7 @@ const mockChats: Chat[] = [
     customerId: 'customer-6',
     customerName: 'Bob Wilson',
     customerAvatar: 'https://via.placeholder.com/40',
-    status: 'pending',
+    status: ChatStatus.OPEN,
     lastMessage: 'I have a question about pricing',
     lastMessageAt: '2024-01-15T13:15:00Z',
     assignedTo: 'agent-1',
@@ -351,10 +352,10 @@ export function useChats(
           filteredChats = filteredChats.filter(chat => chat.unreadCount > 0);
         }
 
-        return { data: filteredChats, success: true };
+        return { data: filteredChats, success: true } as ApiResponse<Chat[]>;
       }
       
-      const response = await apiClient.get<Chat[]>(CHAT_ENDPOINTS.LIST(tenantId), {
+      const response = await apiClient.get<ApiResponse<Chat[]>>(CHAT_ENDPOINTS.LIST(tenantId), {
         params: filters,
       });
       return response;
@@ -373,7 +374,7 @@ export function useChat(
   return useQuery<ApiResponse<Chat>>({
     queryKey: chatKeys.detail(tenantId, chatId),
     queryFn: async () => {
-      const response = await apiClient.get<Chat>(CHAT_ENDPOINTS.DETAIL(tenantId, chatId));
+      const response = await apiClient.get<ApiResponse<Chat>>(CHAT_ENDPOINTS.DETAIL(tenantId, chatId));
       return response;
     },
     enabled: !!tenantId && !!chatId,
@@ -393,10 +394,10 @@ export function useChatMessages(
       // In development, return mock data
       if (import.meta.env.DEV) {
         const messages = mockMessages[chatId] || [];
-        return { data: messages, success: true };
+        return { data: messages, success: true } as ApiResponse<ChatMessage[]>;
       }
       
-      const response = await apiClient.get<ChatMessage[]>(CHAT_ENDPOINTS.MESSAGES(tenantId, chatId));
+      const response = await apiClient.get<ApiResponse<ChatMessage[]>>(CHAT_ENDPOINTS.MESSAGES(tenantId, chatId));
       return response;
     },
     enabled: !!tenantId && !!chatId,
@@ -416,8 +417,8 @@ export function useChatStats(
       if (import.meta.env.DEV) {
         const mockStats: ChatStats = {
           total: 4,
-          active: 2,
-          pending: 1,
+          active: 3,
+          pending: 0,
           resolved: 1,
           closed: 0,
           byPlatform: {
@@ -437,10 +438,10 @@ export function useChatStats(
           averageResponseTime: 2.5,
           satisfactionScore: 4.2,
         };
-        return { data: mockStats, success: true };
+        return { data: mockStats, success: true } as ApiResponse<ChatStats>;
       }
       
-      const response = await apiClient.get<ChatStats>(CHAT_ENDPOINTS.STATS(tenantId));
+      const response = await apiClient.get<ApiResponse<ChatStats>>(CHAT_ENDPOINTS.STATS(tenantId));
       return response;
     },
     enabled: !!tenantId,
@@ -457,7 +458,7 @@ export function useCreateChat(
 
   return useMutation<ApiResponse<Chat>, Error, CreateChatRequest>({
     mutationFn: async (chatData: CreateChatRequest) => {
-      const response = await apiClient.post<Chat>(CHAT_ENDPOINTS.CREATE(tenantId), chatData);
+      const response = await apiClient.post<ApiResponse<Chat>>(CHAT_ENDPOINTS.CREATE(tenantId), chatData);
       return response;
     },
     onSuccess: () => {
@@ -485,12 +486,12 @@ export function useUpdateChat(
             ...data,
             updatedAt: new Date().toISOString(),
           };
-          return { data: mockChats[chatIndex], success: true };
+          return { data: mockChats[chatIndex], success: true } as ApiResponse<Chat>;
         }
         throw new Error('Chat not found');
       }
       
-      const response = await apiClient.put<Chat>(CHAT_ENDPOINTS.UPDATE(tenantId, chatId), data);
+      const response = await apiClient.put<ApiResponse<Chat>>(CHAT_ENDPOINTS.UPDATE(tenantId, chatId), data);
       return response;
     },
     onSuccess: (_, { chatId }) => {
@@ -510,7 +511,7 @@ export function useDeleteChat(
 
   return useMutation<ApiResponse<void>, Error, string>({
     mutationFn: async (chatId: string) => {
-      const response = await apiClient.delete<void>(CHAT_ENDPOINTS.DELETE(tenantId, chatId));
+      const response = await apiClient.delete<ApiResponse<void>>(CHAT_ENDPOINTS.DELETE(tenantId, chatId));
       return response;
     },
     onSuccess: () => {
@@ -549,10 +550,10 @@ export function useSendMessage(
         }
         mockMessages[chatId].push(newMessage);
         
-        return { data: newMessage, success: true };
+        return { data: newMessage, success: true } as ApiResponse<ChatMessage>;
       }
       
-      const response = await apiClient.post<ChatMessage>(CHAT_ENDPOINTS.SEND_MESSAGE(tenantId, chatId), data);
+      const response = await apiClient.post<ApiResponse<ChatMessage>>(CHAT_ENDPOINTS.SEND_MESSAGE(tenantId, chatId), data);
       return response;
     },
     onSuccess: (_, { chatId }) => {
@@ -583,10 +584,10 @@ export function useAssignChat(
             updatedAt: new Date().toISOString(),
           };
         }
-        return { data: undefined, success: true };
+        return { data: undefined, success: true } as ApiResponse<void>;
       }
       
-      const response = await apiClient.post<void>(CHAT_ENDPOINTS.ASSIGN(tenantId, chatId), data);
+      const response = await apiClient.post<ApiResponse<void>>(CHAT_ENDPOINTS.ASSIGN(tenantId, chatId), data);
       return response;
     },
     onSuccess: (_, { chatId }) => {
@@ -616,10 +617,10 @@ export function useMarkChatAsRead(
             updatedAt: new Date().toISOString(),
           };
         }
-        return { data: undefined, success: true };
+        return { data: undefined, success: true } as ApiResponse<void>;
       }
       
-      const response = await apiClient.post<void>(CHAT_ENDPOINTS.MARK_READ(tenantId, chatId));
+      const response = await apiClient.post<ApiResponse<void>>(CHAT_ENDPOINTS.MARK_READ(tenantId, chatId));
       return response;
     },
     onSuccess: (_, chatId) => {
@@ -642,8 +643,51 @@ export function useInfiniteChatSnapshots(params: Record<string, any>, limit: num
     queryKey: ['chatSnapshots', params],
     queryFn: async ({ pageParam = 0 }) => {
       try {
-        const result = await fetchChatSnapshots({ ...params, skip: pageParam, limit });
+        // Clean up params to remove undefined values
+        const cleanParams: Record<string, any> = {};
+        Object.entries(params).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== 'undefined') {
+            cleanParams[key] = value;
+          }
+        });
+        
+        // Map frontend parameter names to backend parameter names
+        const backendParams: Record<string, any> = {
+          skip: pageParam,
+          limit,
+        };
+        
+        // Map search to query (backend expects 'query')
+        if (cleanParams.search) {
+          backendParams.query = cleanParams.search;
+        }
+        
+        // Map status to custom column filter (backend doesn't have direct status filter)
+        if (cleanParams.status) {
+          backendParams.status = cleanParams.status;
+        }
+        
+        // Map platform directly - but skip web_chat as backend doesn't support it
+        if (cleanParams.platform && cleanParams.platform !== 'web_chat') {
+          backendParams.platform = cleanParams.platform;
+        }
+        
+        console.log('useInfiniteChatSnapshots: Making API call with params:', backendParams);
+        const result = await fetchChatSnapshots(backendParams);
         console.log('useInfiniteChatSnapshots: API response:', result);
+        
+        // Debug: Log chat snapshot details to verify backend updates
+        if (result?.data) {
+          console.log('🔍 Chat Snapshots from Backend:');
+          result.data.forEach((chat: any, index: number) => {
+            console.log(`🔍 Chat ${index + 1}:`, {
+              chat_id: chat.chat_id,
+              last_message: chat.last_message,
+              updated_at: chat.updated_at,
+              unread_count: chat.unread_count
+            });
+          });
+        }
         
         // Validate the response structure
         if (!result || typeof result !== 'object') {

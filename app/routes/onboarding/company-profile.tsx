@@ -6,7 +6,7 @@ import { OnboardingFlowContainer } from '../../components/onboarding';
 export default function CompanyProfileRoute() {
   return (
     <ProtectedRoute>
-      <UserStateRouter allowedStates={['has_tenants_needs_onboarding']}>
+      <UserStateRouter allowedStates={[]}>
         <OnboardingFlowContainer />
       </UserStateRouter>
     </ProtectedRoute>

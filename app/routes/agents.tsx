@@ -3,9 +3,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../components/ui/empty';
-import { Plus, MoreHorizontal, Zap, Database, Settings, Pause, Play, Bot } from 'lucide-react';
+import { Plus, MoreHorizontal, Zap, Database, Settings, Pause, Play, Bot, Trash2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { useAgents, type AgentApiResponse } from '../hooks/api/useAgents';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { createMetaByKey } from '../lib/utils/page-titles';
+
+export const meta = createMetaByKey('AGENTS');
 
 // Component data type
 interface AgentData {
@@ -20,7 +24,7 @@ interface AgentData {
   color: string;
   engine: string;
   labels: string[];
-  model_config: {
+  model_configuration: {
     provider: string;
     model_id: string;
   };
@@ -28,6 +32,7 @@ interface AgentData {
 
 // Function to transform API response to component data
 function transformAgentData(apiAgent: AgentApiResponse): AgentData {
+
   // Generate initials from agent name
   const initials = apiAgent.name
     .split(' ')
@@ -51,13 +56,11 @@ function transformAgentData(apiAgent: AgentApiResponse): AgentData {
     lastActive = 'Just now';
   }
 
-  // Map tools from toolsets (empty in current response)
-  const tools = apiAgent.version.toolsets.length > 0 
-    ? apiAgent.version.toolsets.map(tool => tool.name || tool.id)
-    : []; // No tools when toolsets is empty
+  // Map tools from toolsets array (handle null version)
+  const tools = apiAgent.version?.toolsets?.map(tool => tool.id || tool.name) || [];
 
-  // Use actual data sources from API response
-  const dataSources = apiAgent.version.data_sources.map(ds => ds.name);
+  // Use actual data sources from API response (handle null version)
+  const dataSources = apiAgent.version?.data_sources?.map(ds => ds.name) || [];
 
   // Use default theme colors
   const color = 'bg-primary';
@@ -74,7 +77,7 @@ function transformAgentData(apiAgent: AgentApiResponse): AgentData {
     color,
     engine: apiAgent.engine,
     labels: apiAgent.labels,
-    model_config: apiAgent.version.model_config
+    model_configuration: apiAgent.version?.model_configuration || { provider: 'unknown', model_id: 'unknown' }
   };
 }
 
@@ -103,19 +106,35 @@ function AgentCard({ agent }: { agent: AgentData }) {
               </div>
             </div>
           </div>
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link to={`/agents/${agent.agent_id}/configure`}>
+                  <Settings className="h-4 w-4 mr-2" />
+                  Configure
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive">
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         
         <CardDescription className="mt-2">
-          {agent.description}
+          {agent.description.length > 80 ? `${agent.description.substring(0, 80)}...` : agent.description}
         </CardDescription>
         
         {/* Model Configuration */}
         <div className="mt-1">
           <Badge variant="outline" className="text-xs">
-            {agent.model_config.provider.toLowerCase()} • {agent.model_config.model_id}
+            {agent.model_configuration.provider.toLowerCase()} • {agent.model_configuration.model_id}
           </Badge>
         </div>
       </CardHeader>
@@ -157,23 +176,12 @@ function AgentCard({ agent }: { agent: AgentData }) {
 
         {/* Action Buttons */}
         <div className="flex space-x-2 pt-2">
-          <Button variant="outline" size="sm" className="flex-1" asChild>
+          <Button variant="default" size="sm" className="flex-1" asChild>
             <Link to={`/agents/${agent.agent_id}/configure`}>
               <Settings className="h-4 w-4 mr-2" />
               Configure
             </Link>
           </Button>
-          {agent.status === 'active' ? (
-            <Button variant="default" size="sm" className="flex-1">
-              <Pause className="h-4 w-4 mr-2" />
-              Pause
-            </Button>
-          ) : (
-            <Button variant="default" size="sm" className="flex-1">
-              <Play className="h-4 w-4 mr-2" />
-              Start
-            </Button>
-          )}
         </div>
       </CardContent>
     </Card>

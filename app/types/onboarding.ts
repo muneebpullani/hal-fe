@@ -193,20 +193,16 @@ export type OnboardingStepKey =
   | 'company_profile'
   | 'select_path'
   | 'create_first_agent'
-  | 'create_first_agent_later'
   | 'connect_channel'
   | 'first_test_message'
-  | 'invite_members'
   | 'explore_platform';
 
 export const ONBOARDING_STEPS = {
   COMPANY_PROFILE: 'company_profile' as const,
   SELECT_PATH: 'select_path' as const,
   CREATE_FIRST_AGENT: 'create_first_agent' as const,
-  CREATE_FIRST_AGENT_LATER: 'create_first_agent_later' as const,
   CONNECT_CHANNEL: 'connect_channel' as const,
   FIRST_TEST_MESSAGE: 'first_test_message' as const,
-  INVITE_MEMBERS: 'invite_members' as const,
   EXPLORE_PLATFORM: 'explore_platform' as const,
 } as const;
 
@@ -229,16 +225,16 @@ export const ONBOARDING_STEP_CONFIGS: OnboardingStepConfig[] = [
     route: '/onboarding/company-profile',
     required: true,
     icon: 'building',
-    paths: ['agent_builder', 'team_setup', 'explorer'],
+    paths: ['agent_builder', 'explorer'],
   },
   {
     key: ONBOARDING_STEPS.SELECT_PATH,
     title: 'Choose Your Path',
     description: 'Select how you want to get started',
     route: '/onboarding/path-selection',
-    required: true,
+    required: false, // Changed to false since we're skipping this step
     icon: 'route',
-    paths: ['agent_builder', 'team_setup', 'explorer'],
+    paths: ['explorer'], // Only for explorer path now
   },
   {
     key: ONBOARDING_STEPS.CREATE_FIRST_AGENT,
@@ -250,22 +246,13 @@ export const ONBOARDING_STEP_CONFIGS: OnboardingStepConfig[] = [
     paths: ['agent_builder'],
   },
   {
-    key: ONBOARDING_STEPS.CREATE_FIRST_AGENT_LATER,
-    title: 'Create Agent Later',
-    description: 'Set up your AI assistant',
-    route: '/onboarding/create-agent-later',
-    required: true,
-    icon: 'bot',
-    paths: ['team_setup'],
-  },
-  {
     key: ONBOARDING_STEPS.CONNECT_CHANNEL,
     title: 'Connect Channel',
     description: 'Link your communication platform',
     route: '/onboarding/connect-channel',
     required: true,
     icon: 'message-circle',
-    paths: ['agent_builder', 'team_setup'],
+    paths: ['agent_builder'],
   },
   {
     key: ONBOARDING_STEPS.FIRST_TEST_MESSAGE,
@@ -274,16 +261,7 @@ export const ONBOARDING_STEP_CONFIGS: OnboardingStepConfig[] = [
     route: '/onboarding/test-message',
     required: true,
     icon: 'play',
-    paths: ['agent_builder', 'team_setup'],
-  },
-  {
-    key: ONBOARDING_STEPS.INVITE_MEMBERS,
-    title: 'Invite Team',
-    description: 'Add team members to collaborate',
-    route: '/onboarding/invite-members',
-    required: false,
-    icon: 'users',
-    paths: ['team_setup'],
+    paths: ['agent_builder'],
   },
   {
     key: ONBOARDING_STEPS.EXPLORE_PLATFORM,
@@ -299,6 +277,5 @@ export const ONBOARDING_STEP_CONFIGS: OnboardingStepConfig[] = [
 // Path configurations
 export const ONBOARDING_PATHS = {
   AGENT_BUILDER: 'agent_builder' as const,
-  TEAM_SETUP: 'team_setup' as const,
   EXPLORER: 'explorer' as const,
 } as const;

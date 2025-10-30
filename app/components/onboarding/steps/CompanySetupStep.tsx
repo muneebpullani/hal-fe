@@ -5,8 +5,11 @@ import { Label } from '../../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Building, CheckCircle, XCircle } from 'lucide-react';
-import { useSlugAvailability, useCreateTenant } from '../../../hooks/api/useTenants';
+import { useSlugAvailability, useCreateTenant, useRefreshTenantToken } from '../../../hooks/api/useTenants';
 import { useNavigate } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { tenantKeys } from '../../../hooks/api/useTenants';
+import { useTenantTokenRefresh } from '../../../lib/auth/token-refresh';
 
 // Country list - you can replace this with a proper country-list library
 const COUNTRIES = [
@@ -107,6 +110,7 @@ export function CompanySetupStep({ onSuccess }: CompanySetupStepProps) {
 
   // Create tenant mutation
   const createTenantMutation = useCreateTenant();
+  const { refreshTokenAfterTenantCreation } = useTenantTokenRefresh();
 
   // Generate slug from company name
   const generateSlugFromName = (name: string): string => {
@@ -134,7 +138,9 @@ export function CompanySetupStep({ onSuccess }: CompanySetupStepProps) {
     e.preventDefault();
     if (formData.name && formData.slug && formData.country) {
       try {
-        // Create tenant with the form data
+        console.log('🔄 Creating tenant with data:', formData);
+        
+        // 1. Create tenant with user token
         const result = await createTenantMutation.mutateAsync({
           name: formData.name,
           slug: formData.slug,
@@ -142,14 +148,22 @@ export function CompanySetupStep({ onSuccess }: CompanySetupStepProps) {
           country: formData.country, // Use country instead of region
           tier: 'basic', // Default tier
         });
+        console.log('✅ Tenant created successfully:', result);
         
-        // Call success callback with tenant ID
+        // 2. Refresh token to include tenant context
+        await refreshTokenAfterTenantCreation();
+        
+        // 3. Wait a moment for the backend to process the tenant creation
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // 4. Call success callback with tenant ID
         onSuccess?.(result.tenant_id);
         
-        // Navigate to next step or dashboard
-        navigate('/onboarding/path-selection');
+        // 5. Navigate to dashboard (onboarding paused)
+        console.log('🔄 Onboarding paused after tenant creation, redirecting to dashboard');
+        navigate('/dashboard', { replace: true });
       } catch (error) {
-        console.error('Failed to create tenant:', error);
+        console.error('❌ Failed to create tenant:', error);
         // You could add a toast notification here
       }
     }

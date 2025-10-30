@@ -1,15 +1,15 @@
 export const PLATFORM_ENDPOINTS = {
-  LIST: (tenantId: string) => `/tenants/${tenantId}/platforms`,
-  DETAIL: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}`,
-  CREATE: (tenantId: string) => `/tenants/${tenantId}/platforms`,
-  UPDATE: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}`,
-  DELETE: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}`,
-  CONNECT: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}/connect`,
-  DISCONNECT: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}/disconnect`,
-  SYNC: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}/sync`,
-  WEBHOOK: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}/webhook`,
-  SETTINGS: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}/settings`,
-  STATS: (tenantId: string, platformId: string) => `/tenants/${tenantId}/platforms/${platformId}/stats`,
+  LIST: () => `/platforms/`,
+  DETAIL: (platformId: string) => `/platforms/${platformId}`,
+  CREATE: () => `/platforms/`,
+  UPDATE: (platformId: string) => `/platforms/${platformId}`,
+  DELETE: (platformId: string) => `/platforms/${platformId}`,
+  CONNECT: (platformId: string) => `/platforms/${platformId}/connect`,
+  DISCONNECT: (platformId: string) => `/platforms/${platformId}/disconnect`,
+  SYNC: (platformId: string) => `/platforms/${platformId}/sync`,
+  WEBHOOK: (platformId: string) => `/platforms/${platformId}/webhook`,
+  SETTINGS: (platformId: string) => `/platforms/${platformId}/settings`,
+  STATS: (platformId: string) => `/platforms/${platformId}/status`,
 } as const;
 
 export type PlatformEndpoint = 

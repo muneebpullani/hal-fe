@@ -117,7 +117,7 @@ export interface UIFieldDefinition {
 export interface UICreateTableRequest {
   table_name: string
   description?: string
-  fields: Record<string, UIFieldDefinition>
+  properties: Record<string, UIFieldDefinition>
   ui?: TableUI
   suggested_indexes?: IndexSuggestion[]
 }
@@ -456,8 +456,8 @@ export class TablesAPI {
     // Map field types from UI types to backend format
     const mappedData = {
       ...data,
-      fields: Object.fromEntries(
-        Object.entries(data.fields).map(([fieldName, fieldDef]) => [
+      properties: Object.fromEntries(
+        Object.entries(data.properties).map(([fieldName, fieldDef]) => [
           fieldName,
           {
             type: FIELD_TYPE_MAP[fieldDef.type as keyof typeof FIELD_TYPE_MAP] || fieldDef.type,
@@ -507,10 +507,10 @@ export class TablesAPI {
     
     // Handle properties/fields transformation
     if (data.fields_to_add) {
-      backendData.properties = { ...backendData.properties, ...data.fields_to_add }
+      backendData.properties = { ...(backendData.properties || {}), ...data.fields_to_add }
     }
     if (data.fields_to_update) {
-      backendData.properties = { ...backendData.properties, ...data.fields_to_update }
+      backendData.properties = { ...(backendData.properties || {}), ...data.fields_to_update }
     }
     if (data.fields_to_remove) {
       // For removal, we need to send the current properties minus the removed ones
